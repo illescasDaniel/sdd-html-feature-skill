@@ -95,7 +95,7 @@ class SpecIndexTests(unittest.TestCase):
             'unknown target': (page(status='superseded', extra='<meta name="sdd-superseded-by" content="SDD-099">'),
                                'is not a known sdd-id'),
             'missing summary': (page().replace('<meta name="sdd-summary" content="Export rows as CSV">', ''),
-                                'missing <meta name="sdd-summary">'),
+                                'missing sdd-summary'),
             'bad date': (page().replace('2026-12-01', '1 Dec'), 'is not a YYYY-MM-DD date'),
             'repeated tag': (page(extra='<meta name="sdd-status" content="done">'), 'sdd-status appears more than once'),
         }
@@ -114,7 +114,7 @@ class SpecIndexTests(unittest.TestCase):
         self.assertIn('duplicate sdd-id SDD-001: a.html, b.html', r.stdout)
 
     def test_page_without_meta_is_listed_and_warned(self):
-        self.put('legacy.html', '<html><head><title>Old</title></head></html>')
+        self.put('legacy.html', '<html><head><title>Old</title></head><body><div role="tabpanel" id="p-design"></div></body></html>')
         r = self.write_and_check()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn('warning: legacy.html: no sdd-* meta tags', r.stdout)
@@ -151,6 +151,66 @@ class SpecIndexTests(unittest.TestCase):
                 self.assertEqual(found, expected, r.stdout)
         r = self.run_index('covers', './src/main.py', cwd=self.root)
         self.assertIn('SDD-003 c.html [in-progress]', r.stdout)
+
+    def test_markdown_spec_frontmatter(self):
+        (self.sdd / 'export').mkdir()
+        (self.sdd / 'export' / 'SPEC.md').write_text(
+            '---\nsdd-id: SDD-002\nsdd-summary: "Markdown spec: CSV export"\nsdd-status: done\n'
+            'sdd-updated: 2026-12-01\nsdd-covers:\n  - src/\n  - "tests/*.py"\n---\n\n# CSV export (legacy)\n', encoding='utf-8')
+        (self.root / 'src').mkdir()
+        (self.root / 'src' / 'a.py').write_text('')
+        (self.root / 'tests').mkdir()
+        (self.root / 'tests' / 'b.py').write_text('')
+        self.put('a.html', page())
+        r = self.write_and_check()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('0 warning(s)', r.stdout)
+        self.assertIn('- SDD-002 [CSV export (legacy)](export/SPEC.md) · done · 2026-12-01: Markdown spec: CSV export. '
+                      'Code: `src/`, `tests/*.py`.', self.index())
+        r = self.run_index('covers', 'tests/b.py', cwd=self.root)
+        self.assertIn('SDD-002 export/SPEC.md [done]', r.stdout)
+
+    def test_markdown_spec_inline_list_and_bad_status(self):
+        (self.sdd / 'x').mkdir()
+        (self.sdd / 'x' / 'SPEC.md').write_text('---\nsdd-id: SDD-003\nsdd-summary: s\nsdd-status: shipped\n'
+                                                'sdd-updated: 2026-12-01\nsdd-covers: [a/, b/]\n---\n# X\n', encoding='utf-8')
+        r = self.write_and_check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("sdd-status 'shipped' is not one of", r.stdout)
+
+    def test_skips_previews_and_notes_but_flags_bare_spec(self):
+        (self.sdd / 'design' / 'f').mkdir(parents=True)
+        (self.sdd / 'design' / 'f' / 'preview.html').write_text('<html><body>preview</body></html>', encoding='utf-8')
+        (self.sdd / 'design' / 'f' / 'DESIGN.md').write_text('# Design\n', encoding='utf-8')
+        (self.sdd / 'old').mkdir()
+        (self.sdd / 'old' / 'SPEC.md').write_text('# Old spec\n', encoding='utf-8')
+        self.put('a.html', page())
+        r = self.write_and_check()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn('preview.html', r.stdout + self.index())
+        self.assertNotIn('DESIGN.md', r.stdout + self.index())
+        self.assertIn('old/SPEC.md: no sdd-* frontmatter', r.stdout)
+        self.assertIn('[old/SPEC.md](old/SPEC.md)', self.index())
+
+    def test_default_dir_falls_back_to_specs(self):
+        specs = self.root / 'specs'
+        specs.mkdir()
+        (specs / 'f').mkdir()
+        (specs / 'f' / 'SPEC.md').write_text('---\nsdd-id: SDD-001\nsdd-summary: s\nsdd-status: in-progress\n'
+                                              'sdd-updated: 2026-12-01\n---\n# F\n', encoding='utf-8')
+        self.sdd.rmdir()
+        r = subprocess.run([sys.executable, '-I', str(SCRIPT), 'write'], capture_output=True, text=True, cwd=self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('SDD-001 [F](f/SPEC.md)', (specs / 'INDEX.md').read_text(encoding='utf-8'))
+
+    def test_title_prefers_h1_and_dot_folders_are_searched(self):
+        (self.root / '.github' / 'workflows').mkdir(parents=True)
+        (self.root / '.github' / 'workflows' / 'ci.yml').write_text('')
+        self.put('a.html', page(status='done', covers=['.github/workflows/**']).replace('<body>', '<body><h1>Real <em>title</em></h1>'))
+        r = self.write_and_check()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn('matches no file', r.stdout)
+        self.assertIn('[Real title](a.html)', self.index())
 
     def test_next_id(self):
         self.assertEqual(self.run_index('next-id').stdout.strip(), 'SDD-001')

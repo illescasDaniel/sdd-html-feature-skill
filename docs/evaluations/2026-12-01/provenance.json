@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-01",
+  "branch": "develop",
+  "skillevaluator": "0.9.0",
+  "skillspector": "2.13.3",
+  "python": "3.13",
+  "llm": false,
+  "suppression_baseline": null,
+  "environment": "env -i with fresh HOME, isolated UV_TOOL_DIR and UV_CACHE_DIR; UV_PYTHON=3.13",
+  "commands": [
+    "uv tool run --python 3.13 --from skillevaluator[all]==0.9.0 skillevaluator tier1 SKILL_PATH --no-llm -r cli,json,markdown -o REPORT_DIR",
+    "uv tool run --python 3.13 --from skillevaluator[all]==0.9.0 skillevaluator quality-check SKILL_PATH -r cli,json,markdown -o REPORT_DIR"
+  ],
+  "runs": {
+    "before-tier1.json": {
+      "source": "git archive 9dce29e (before the spec index)",
+      "quality": "A 94.8",
+      "risk": 7
+    },
+    "first-draft-tier1.json": {
+      "source": "git archive a4a1393 (first spec index commit)",
+      "quality": "A 91.0",
+      "risk": 14
+    },
+    "final-tier1.json": {
+      "source": "working tree copy of skills/sdd-html-feature-beta after the fixes and Markdown spec support, committed as the commit that adds this file",
+      "quality": "A 94.8",
+      "risk": 7
+    }
+  }
+}

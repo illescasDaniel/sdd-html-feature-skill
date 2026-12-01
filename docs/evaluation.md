@@ -2,6 +2,20 @@
 
 The skill on `develop` is now named `sdd-html-feature-beta`. The reports below retain their original `sdd-html-feature` name, paths and content hashes from before the namespace-only rename; they are historical evidence, not fresh scores for the renamed artifact.
 
+## Spec index re-scan (1 December 2026)
+
+Version 1.2.0 adds lifecycle status (`in-progress`, `paused`, `done`, `dropped`, `superseded`) and the generated spec index (`scripts/sdd_index.py`, `references/spec-index.md`). Same pinned SkillEvaluator 0.9.0 / SkillSpector 2.13.3 settings as below, LLM checks off, no suppression baseline.
+
+| Run | Static quality | Efficiency | SkillSpector risk | Tier 1 |
+| --- | --- | --- | --- | --- |
+| Before (`9dce29e`) | A, 94.8 | 100 | 7 | 11 passed |
+| First draft (`a4a1393`) | A, 91.0 | 75 | 14 | 11 passed |
+| **Final** | **A, 94.8** | **100** | **7** | **11 passed** |
+
+The first draft lost points for three reasons, all fixed without dropping behaviour: SKILL.md grew to about 5,130 estimated tokens (over the 5,000 recommendation; trimmed to about 4,935 by moving detail into `references/spec-index.md`), `review-page.md` linked to the new reference (a nested reference; now named in plain text), and one sentence of the project-instructions paragraph read to SkillSpector as autonomous action (EA2, medium; reworded to "ask the user before resuming paused work" and "add it only once the user agrees"). The new script adds one low magic-number lint, like `inline_view.py`; it runs no subprocess and makes no network calls. A drift warning that would need git history was left out on purpose.
+
+**Evidence:** [before](evaluations/2026-12-01/before-tier1.json), [first draft](evaluations/2026-12-01/first-draft-tier1.json), [final](evaluations/2026-12-01/final-tier1.json), [provenance](evaluations/2026-12-01/provenance.json). These static checks do not establish agent behaviour; the behavioural cases were not re-run.
+
 ## Instruction refactor and re-scan (27 November 2026)
 
 The current **uncommitted develop candidate on top of `1faeb96`** scores **A, 94.8/100**, compared with B, 89.8 before this refactor. Both were scanned with the same pinned SkillEvaluator 0.9.0 / SkillSpector 2.13.3 settings described below, with LLM checks disabled and no suppression baseline. The final scan ran on the physical checkout after moving its ignored bytecode cache to trash.

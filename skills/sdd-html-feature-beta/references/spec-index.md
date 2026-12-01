@@ -1,6 +1,6 @@
 # Spec index and lifecycle status
 
-Each feature page records its own lifecycle in `<head>` meta tags. `scripts/sdd_index.py` builds `sdd/INDEX.md` from them: one line per spec with its id, title, status, date, summary and the code it covers. The index is generated, never edited by hand, and is not a second source of truth: each page stays authoritative.
+Each feature page records its own lifecycle in `<head>` meta tags. `scripts/sdd_index.py` builds `sdd/INDEX.md` from them (HTML pages with tab panels or `sdd-*` tags, and Markdown `SPEC.md` files of older features; previews and design notes are skipped): one line per spec with its id, title, status, date, summary and the code it covers. The index is generated, never edited by hand, and is not a second source of truth: each page stays authoritative.
 
 ## Fields
 
@@ -12,6 +12,8 @@ Each feature page records its own lifecycle in `<head>` meta tags. `scripts/sdd_
 <meta name="sdd-covers" content="src/export/**">  <!-- one tag per file, folder or glob; relative to the project root -->
 <meta name="sdd-superseded-by" content="SDD-007"> <!-- only with status superseded -->
 ```
+
+A Markdown `SPEC.md` (from the older `sdd-feature` workflow) carries the same keys as YAML frontmatter, beside any existing frontmatter: `sdd-id: SDD-002`, `sdd-status: done`, `sdd-covers: [src/export/**, tests/test_export.py]` and so on.
 
 ## Status and what an agent changing code follows
 
@@ -37,7 +39,7 @@ Tab status chips are separate: they track the gates inside one feature; `sdd-sta
 
 ## Commands
 
-Run from the project root: `python3 <skill-dir>/scripts/sdd_index.py [--dir sdd] [--root .] <command>`. `--root` defaults to the parent of `--dir`; pass `--root <project root>` when the pages folder is nested (for example `docs/specs`).
+Run from the project root: `python3 <skill-dir>/scripts/sdd_index.py [--dir sdd] [--root .] <command>` (`--dir` defaults to `sdd`, or `specs` when there is no `sdd` folder). `--root` defaults to the parent of `--dir`; pass `--root <project root>` when the pages folder is nested (for example `docs/specs`).
 
 | Command | Does |
 |---|---|
