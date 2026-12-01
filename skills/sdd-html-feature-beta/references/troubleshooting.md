@@ -11,8 +11,8 @@
 | `still has template placeholders (class tpl)` | Example text left in an approved, done or passed tab | Replace every `class="tpl"` element, and delete the `<script data-sample>` block |
 | `required tab ... is missing` | A tab was removed | Restore it with status `n/a` and the reason; never remove tabs |
 | `INDEX.md missing` or `INDEX.md is out of date` | A page's meta tags changed after the index was built | Run `sdd_index.py write` |
-| `missing <meta name="sdd-...">`, `sdd-status ... is not one of`, `is not SDD-<number>`, `is not a YYYY-MM-DD date` | A lifecycle field is absent or misspelled | Fix the tag in the page `<head>` (spec-index.md) |
+| `missing sdd-...`, `sdd-status ... is not one of`, `is not SDD-<number>`, `is not a YYYY-MM-DD date` | A lifecycle field is absent or misspelled | Fix the tag in the page `<head>`, or the frontmatter of a Markdown spec (spec-index.md) |
 | `superseded but no sdd-superseded-by` or `is not a known sdd-id` | The replacement spec is missing or misnamed | Name an existing page's `sdd-id` |
 | `duplicate sdd-id` | A page was copied without a new id | Give the newer page `sdd_index.py next-id` |
-| warning: `no sdd-* meta tags (older page?)` | A page from before version 1.2.0 | Add the meta tags; until then the index lists it as status unknown |
+| warning: `no sdd-* meta tags (older spec?)` or `no sdd-* frontmatter (older spec?)` | A spec from before version 1.2.0 | Add the fields; until then the index lists it as status unknown |
 | warning: `done but no sdd-covers` or `matches no file` | Agents cannot find the spec from the code | Set `sdd-covers` to the paths actually changed |
