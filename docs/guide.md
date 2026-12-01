@@ -35,6 +35,22 @@ Ask your agent to use the skill for a feature (`/sdd-html-feature-beta` in Claud
 
 To install manually, copy `skills/sdd-html-feature-beta/` into your agent's skills directory: `~/.claude/skills/` (Claude Code) or `~/.agents/skills/` (Codex), or a project's `.claude/skills/` / `.agents/skills/`. The agent and script paths above are relative to that skill folder. Keep the installed folder named `sdd-html-feature-beta` in each location. OpenCode uses `~/.config/opencode/skills/`. The stable `sdd-html-feature` folder is independent and must not be overwritten. Reload the agent session if the new skill is not discovered.
 
+## Project instructions (AGENTS.md / CLAUDE.md)
+
+Skills load when the agent judges them relevant, and an agent fixing a bug may never load this one. Add a short paragraph
+to the project's `AGENTS.md` or `CLAUDE.md` so every agent checks the spec index before changing code:
+
+```markdown
+**Spec index.** `sdd/INDEX.md` (generated, never edited by hand) lists every spec with its status and the code it
+covers. Before changing code, check it. `in-progress`: follow the spec and its approval gates. `paused`, `done` or
+`dropped`: the code is the truth; do not change code to match the spec, and ask the user before resuming paused work.
+`superseded`: follow the newer spec. When a spec's `sdd-*` meta tags change, run the skill's `scripts/sdd_index.py
+write`, then `check`, and fix every error.
+```
+
+Adjust `sdd/` if the project keeps its pages elsewhere. The skill offers the same paragraph at handoff and adds it only
+once you agree.
+
 ## Contributing
 
 Keep approval boundaries explicit and examples offline and accessible. Validate frontmatter, exercise the HTML selector with keyboard and a narrow viewport, inspect print output, and test the skill on a realistic feature request. Report checks you could not run. Use the repository-root [behavioral cases](../evals/README.md) for gate, resume, requirement-change and reviewer checks; keep native evidence and any host limitations separate from static test results.

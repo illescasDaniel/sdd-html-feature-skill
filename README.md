@@ -18,7 +18,7 @@ Visual spec-driven development in a single, self-contained HTML page per feature
 | Build and verify | Tests, implementation, QA and independent grade |
 | Approvals | The approvals received in chat |
 
-The page is saved as `sdd/<feature>.html`, works offline and retains readable content without JavaScript. Each page also records its lifecycle (`in-progress`, `paused`, `done`, `dropped` or `superseded`) and the code it covers; `sdd_index.py` turns that into `sdd/INDEX.md`, so any agent changing code can see which specs to follow and which are history. Approval happens in chat. [See the full guide and screenshots](docs/guide.md).
+The page is saved as `sdd/<feature>.html`, works offline and retains readable content without JavaScript. Each page also records its lifecycle (`in-progress`, `paused`, `done`, `dropped` or `superseded`) and the code it covers; `sdd_index.py` turns that into `sdd/INDEX.md`, so any agent changing code can see which specs to follow and which are history; add the [suggested paragraph](docs/guide.md#project-instructions-agentsmd--claudemd) to your `AGENTS.md` or `CLAUDE.md` so every agent checks it. Approval happens in chat. [See the full guide and screenshots](docs/guide.md).
 
 ## Quick start
 
