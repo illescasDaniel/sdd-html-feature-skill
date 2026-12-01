@@ -31,9 +31,11 @@ GROUPS = (("Active (in progress, paused)", ("in-progress", "paused")),
           ("Done", ("done",)),
           ("Dropped and superseded", ("dropped", "superseded")))
 RULE = ("What to follow when changing code: **in-progress** = the spec (work through its gates) · "
-        "**paused** = the code; do not resume the plan without the user · **done** = the code; the spec is history, "
+        "**paused** = the code; resume the plan only when the user says so · **done** = the code; the spec is history, "
         "never change code back to match it · **dropped** = the code; ignore the spec · "
         "**superseded** = the newer spec it names.")
+ID_PREFIX = "SDD-"
+ID_DIGITS = 3
 PRUNE = {"node_modules", "vendor", "dist", "build", "target", "venv", ".venv", "__pycache__", "site-packages"}
 
 
@@ -220,8 +222,8 @@ def covers(sdd, root, paths):
 
 
 def next_id(sdd):
-    nums = [int(m["sdd-id"][4:]) for _, m in pages(sdd) if re.fullmatch(r"SDD-\d+", m.get("sdd-id") or "")]
-    print("SDD-%03d" % (max(nums, default=0) + 1))
+    nums = [int(m["sdd-id"][len(ID_PREFIX):]) for _, m in pages(sdd) if re.fullmatch(r"SDD-\d+", m.get("sdd-id") or "")]
+    print("%s%0*d" % (ID_PREFIX, ID_DIGITS, max(nums, default=0) + 1))
 
 
 def main():

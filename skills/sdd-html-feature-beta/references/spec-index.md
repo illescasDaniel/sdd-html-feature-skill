@@ -18,7 +18,7 @@ Each feature page records its own lifecycle in `<head>` meta tags. `scripts/sdd_
 | Status | Set when | What wins |
 |---|---|---|
 | `in-progress` | The page is created (design) | The spec. Changes to its behaviour go through its gates |
-| `paused` | Only when the user pauses the feature | The code. Do not continue the plan without the user; say what the spec still intends |
+| `paused` | Only when the user pauses the feature | The code. Resume the plan only when the user says so; say what the spec still intends |
 | `done` | Handoff, after the user accepts the Verify result | The code. The spec is history: never change code back to match it. New behaviour is a new feature or a reopened gate |
 | `dropped` | Only when the user drops the feature | The code. Ignore the spec; build none of it |
 | `superseded` | Only when the user replaces it with another spec | The spec named in `sdd-superseded-by` |
@@ -30,6 +30,8 @@ Each feature page records its own lifecycle in `<head>` meta tags. `scripts/sdd_
 - **Handoff:** replace `sdd-covers` with the paths actually changed. Set `done` when the user's reply to the handoff accepts the result ("looks good", "commit", "ship it"); a request for changes keeps it `in-progress`.
 - **Pause, drop or supersede:** only on the user's words. Record the reason in the header and the date in `sdd-updated`.
 - After every change, run `sdd_index.py write` then `sdd_index.py check`.
+
+Limitation: the script trusts each page's meta tags; it does not compare them with the tabs or detect covered code that changed outside the workflow.
 
 Tab status chips are separate: they track the gates inside one feature; `sdd-status` tracks the whole feature.
 
@@ -46,6 +48,6 @@ Run from the project root: `python3 <skill-dir>/scripts/sdd_index.py [--dir sdd]
 
 ## Paragraph for project instructions
 
-Offer this to the user for `AGENTS.md` or `CLAUDE.md`, with `<skill-dir>` replaced by the installed skill path (or drop that command: the index alone is enough); never add it without their approval:
+Offer this to the user for `AGENTS.md` or `CLAUDE.md`, with `<skill-dir>` replaced by the installed skill path (or drop that command: the index alone is enough). Add it only once the user agrees:
 
-> **Specs.** Feature specs live in `sdd/`; `sdd/INDEX.md` lists each with its status and the code it covers. Before changing code, check the index (or run `python3 <skill-dir>/scripts/sdd_index.py covers <files>`). `in-progress`: follow the spec and its approval gates. `paused`, `done` or `dropped`: the code is the truth; do not change code to match the spec, and do not resume paused work without asking. `superseded`: follow the newer spec.
+> **Specs.** Feature specs live in `sdd/`; `sdd/INDEX.md` lists each with its status and the code it covers. Before changing code, check the index (or run `python3 <skill-dir>/scripts/sdd_index.py covers <files>`). `in-progress`: follow the spec and its approval gates. `paused`, `done` or `dropped`: the code is the truth; do not change code to match the spec, and ask the user before resuming paused work. `superseded`: follow the newer spec.
