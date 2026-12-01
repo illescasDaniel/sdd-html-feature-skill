@@ -1,6 +1,6 @@
 # Feature page requirements
 
-One UTF-8 HTML file per feature, `sdd/<feature>.html` by default (use the project's own convention if it has one). It is the single source of truth for every phase. Start from [../templates/feature.html](../templates/feature.html) and replace the example content.
+One UTF-8 HTML file per feature, `sdd/<feature>.html` by default (use the project's own convention if it has one). It is the single source of truth for every phase. Start from [../templates/feature.html](../templates/feature.html) and replace the example content, including the `sdd-*` lifecycle meta tags in `<head>` ([spec-index.md](spec-index.md)).
 
 The template carries no authoring comments in its panels; the rules live here. Replace its example text (marked `class="tpl"`), keep the structural `<!-- === TAB === -->` banners, and run `inline_view.py --check` before ending a stop.
 

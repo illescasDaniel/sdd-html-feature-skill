@@ -18,7 +18,7 @@ Visual spec-driven development in a single, self-contained HTML page per feature
 | Build and verify | Tests, implementation, QA and independent grade |
 | Approvals | The approvals received in chat |
 
-The page is saved as `sdd/<feature>.html`, works offline and retains readable content without JavaScript. Approval happens in chat. [See the full guide and screenshots](docs/guide.md).
+The page is saved as `sdd/<feature>.html`, works offline and retains readable content without JavaScript. Each page also records its lifecycle (`in-progress`, `paused`, `done`, `dropped` or `superseded`) and the code it covers; `sdd_index.py` turns that into `sdd/INDEX.md`, so any agent changing code can see which specs to follow and which are history. Approval happens in chat. [See the full guide and screenshots](docs/guide.md).
 
 ## Quick start
 
@@ -40,7 +40,7 @@ The refactored develop candidate gives **A, 94.8/100**, up from B, 89.8 with the
 
 ## Tests
 
-Run `python3 -m unittest discover -s tests -v` for offline checks of the page checker and report extractor. These script tests do not evaluate whether an agent follows the skill or whether the page works across browsers. [Behavioral cases](evals/README.md) cover approval stops, resume, requirement reopening, proposal review and parent-context isolation; see the [run record](docs/evaluation.md#behavioral-forward-evaluations-27-november-2026) for results and limits.
+Run `python3 -m unittest discover -s tests -v` for offline checks of the page checker, report extractor and spec index. These script tests do not evaluate whether an agent follows the skill or whether the page works across browsers. [Behavioral cases](evals/README.md) cover approval stops, resume, requirement reopening, proposal review and parent-context isolation; see the [run record](docs/evaluation.md#behavioral-forward-evaluations-27-november-2026) for results and limits.
 
 ## License
 

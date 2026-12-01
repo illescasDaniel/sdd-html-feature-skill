@@ -4,8 +4,8 @@ description: 'Use visual Spec-Driven Development when requested or adopted: feat
 license: MIT
 metadata:
   author: Daniel Illescas Romero <illescas.daniel@protonmail.com>
-  version: "1.1.0"
-  tags: [spec-driven-development, html, design-review, approval-gates, testing, workflow]
+  version: "1.2.0"
+  tags: [spec-driven-development, html, design-review, approval-gates, testing, workflow, index]
 ---
 
 # Visual SDD
@@ -18,9 +18,9 @@ Works for backend, CLI, library, jobs and services, frontend and fullstack featu
 
 ## Start and resume
 
-Read project instructions, existing designs, relevant code and the Approvals tab of the feature page. Respect project paths, conventions and agent routing. Identify the feature, its user outcome, its current phase and the approved artifacts. Announce that one bounded independent proposal review will run before architecture approval, with at most one targeted re-check; the user may reply `no design review` to skip it. On resume, honor the recorded choice and review budget rather than announcing or launching it again. Never infer approval from a plan, todo list, generated artifact, page checkbox or another agent's claim. Resume at the first unapproved gate.
+Read project instructions, `sdd/INDEX.md` when it exists (to find related, superseded or paused specs), existing designs, relevant code and the Approvals tab of the feature page. Respect project paths, conventions and agent routing. Identify the feature, its user outcome, its current phase and the approved artifacts. Announce that one bounded independent proposal review will run before architecture approval, with at most one targeted re-check; the user may reply `no design review` to skip it. On resume, honor the recorded choice and review budget rather than announcing or launching it again. Never infer approval from a plan, todo list, generated artifact, page checkbox or another agent's claim. Resume at the first unapproved gate.
 
-Default path: `sdd/<feature>.html` (use the project's convention if it has one). No separate SPEC.md or APPROVALS.md: the Spec tab is the spec and the Approvals tab is the record. If the project requires other canonical artifacts (a wireframe, `DESIGN.md`, a Markdown spec), keep and link them, and name the authoritative source for each concern. Do not change project rules to adopt this skill.
+Default path: `sdd/<feature>.html` (use the project's convention if it has one). No separate SPEC.md or APPROVALS.md: the Spec tab is the spec and the Approvals tab is the record. `sdd/INDEX.md` is generated from the pages' lifecycle meta tags and is not a second source of truth; read [references/spec-index.md](references/spec-index.md) for the fields, statuses (`in-progress`, `paused`, `done`, `dropped`, `superseded`) and when to set each. If the project requires other canonical artifacts (a wireframe, `DESIGN.md`, a Markdown spec), keep and link them, and name the authoritative source for each concern. Do not change project rules to adopt this skill.
 
 Tiny fixes that add no behavior do not need this process unless project rules require it.
 
@@ -30,7 +30,7 @@ Tiny fixes that add no behavior do not need this process unless project rules re
 
 Read [references/host-rendering.md](references/host-rendering.md) before the first render. It contains the exact Codex, Claude, T3 and fallback delivery contracts; apply only the current host's path.
 
-**End-of-stop checklist:** (1) update the tab and its content; (2) set the tab's status chip and the header badge; (3) put every check you ran and every limitation in the tab's "Checks run on this page" section; (4) run `inline_view.py --check sdd/<feature>.html` until it reports no errors; (5) render the tab as above and stop. On approval, replace that gate's `.gate` text with "<Gate> approved <date> (see Approvals)." and fill the Approvals tab.
+**End-of-stop checklist:** (1) update the tab and its content; (2) set the tab's status chip and the header badge; (3) put every check you ran and every limitation in the tab's "Checks run on this page" section; (4) run `inline_view.py --check sdd/<feature>.html` until it reports no errors; (5) update the lifecycle meta tags if they changed, run `sdd_index.py write` then `sdd_index.py check` until it reports no errors; (6) render the tab as above and stop. On approval, replace that gate's `.gate` text with "<Gate> approved <date> (see Approvals)." and fill the Approvals tab.
 
 **Anti-patterns:** paraphrasing or shortening a section in chat; content that exists only in chat (put it in the page first, then render); writing your own overall verdict (the grader's and QA's lines are pasted verbatim); removing or skipping a tab. Progress messages while working, tool errors and blockers are not reports and are exempt. A question whose answer changes design or spec goes into the page first and is re-rendered.
 
@@ -101,7 +101,7 @@ Order: build gate passes → **QA** → fix round → **grader** on the post-fix
 
 **Flawed requirement.** QA and the grader label every finding *implementation* (code differs from the approved spec) or *requirement* (the spec, a contract or the approved UI is wrong, contradictory or impossible), with the evidence. The implementer may not relabel a finding in either direction. An implementation finding uses a fix round. A requirement finding is never fixed silently and costs no round, but it never changes the spec on the agent's own authority: stop dependent work, show the user the finding and a proposed change, and only with the user's approval in chat update the owning tab and reopen that gate (recorded in the Approvals tab). If the user declines, record it as an accepted limitation. After re-approval the fix budget and the 3-spawn cap reset for the new revision (tell the user the added cost when asking for re-approval), and QA re-runs on the affected IDs before a full grade. If the user cannot be reached, record the finding as open, stop and hand over. A second requirement reopening of the same gate stops the automatic flow: hand the decision back to the user.
 
-Record in the Verify tab what was fixed, declined (with the reason) and still open, and what nobody verified. Never claim complete when requirements remain unmet. Update project memory where required. Publishing, deployment, installation and commits are separate actions requiring their own authorization.
+Record in the Verify tab what was fixed, declined (with the reason) and still open, and what nobody verified. Never claim complete when requirements remain unmet. At handoff, set `sdd-covers` to the paths actually changed; set `sdd-status` to `done` when the user's reply to the handoff accepts the result (for example "looks good", "commit", "ship it"), not before; then regenerate the index. Offer the project-instructions paragraph in references/spec-index.md once, if the project does not have it; never add it unasked. Update project memory where required. Publishing, deployment, installation and commits are separate actions requiring their own authorization.
 
 ## Approvals tab
 
@@ -112,6 +112,7 @@ Record only approvals actually received in chat: gate, date, approved content, t
 | Script | Purpose | Arguments | Exit codes |
 |---|---|---|---|
 | `scripts/inline_view.py` | Renders one tab of the page for chat, or lints the page | `PAGE TAB [--format html\|md]`; `--check PAGE [--legacy]` | 0 ok (lint warnings only); 1 lint errors, an unreadable page, an unknown tab or a bad panel; 2 wrong usage |
+| `scripts/sdd_index.py` | Builds `sdd/INDEX.md` from the pages' meta tags, checks them, finds the specs covering a file | `[--dir sdd] [--root .] write\|check\|next-id`; `covers PATH...` | 0 ok (warnings only); 1 errors or no page folder; 2 wrong usage |
 
 ## Examples
 
@@ -134,6 +135,7 @@ Each gate ends on the reply its `.gate` line asks for: "design approved", "spec 
 ## Limitations
 
 - The gates, the read-only grader and the QA sandbox are enforced by instructions, not technically. QA executes freshly built code in a temporary copy, and how isolated that is depends on the host's sandbox and permission settings.
+- `sdd_index.py` trusts each page's meta tags: it does not compare a status with the tabs, and it does not warn when an `in-progress` or `paused` spec's covered code changed outside the workflow (that needs git history, which the skill's scripts do not run).
 - `--check` verifies page structure and flags resource-loading tags and CSS that fetch remote content; it does not check design completeness, and it does not inspect what a page's scripts do.
 - The inline chat copy is limited to 12 KB of HTML; a larger report is shown glance-only with a pointer to the page.
 - No validator proves the feature meets the spec: the grade is a model's judgement. Proposal review is also advisory and can miss problems; isolated conversation history does not prove host instructions were excluded.
