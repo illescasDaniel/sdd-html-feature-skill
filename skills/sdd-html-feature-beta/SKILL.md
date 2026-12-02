@@ -4,7 +4,7 @@ description: 'Use visual Spec-Driven Development when requested or adopted: feat
 license: MIT
 metadata:
   author: Daniel Illescas Romero <illescas.daniel@protonmail.com>
-  version: "1.2.0"
+  version: "1.3.0"
   tags: [spec-driven-development, html, design-review, approval-gates, testing, workflow, index]
 ---
 
@@ -42,8 +42,9 @@ Add the Design tab. It contains:
 
 - The user outcome, a concrete example and boundaries.
 - A compact **hero visual** in At a glance: UI mock for frontend, system flow for backend/CLI/library/jobs, both for fullstack, with a text equivalent. Follow the complete hero, duplicate-ID and size rules in references/review-page.md.
+- **Full wireframe in the Detailed report** (frontend and fullstack): each screen this feature adds or changes, in each state the change touches (for example empty, loading, error, success), as static HTML with the page's own styles, real copy and one narrow 320 px frame. Untouched screens are not mocked. It is the full version of the hero, with `wf-` element ids. Other feature types: a `Wireframe: N/A` line with the reason. Rules in references/review-page.md.
 - A flow diagram of the main path with real actors and one frame per failure. Stable failure IDs `F1`, `F2`; never renumber.
-- A selectable walkthrough of success and failure paths (a Simulation, no backend). Frontend: realistic copy, empty, loading, error and success states, a narrow layout. Backend/CLI/library/jobs: concrete inputs, outputs, error codes, transcripts, ownership and side effects. Fullstack: map each screen state to the response that causes it.
+- A selectable walkthrough of success and failure paths (a Simulation, no backend). Frontend: realistic copy and the states each path reaches; the full wireframe shows the screens. Backend/CLI/library/jobs: concrete inputs, outputs, error codes, transcripts, ownership and side effects. Fullstack: map each screen state to the response that causes it.
 - Proposed decisions for success criteria, failure handling and recovery, performance and resource budget, trust boundary and validation, compatibility and rollout. State a reason for any inapplicable area. Surface uncertainty; do not invent operational thresholds.
 - **Alternatives and reuse:** briefly compare the simplest viable approach with the proposal, including doing nothing when meaningful. State concrete trade-offs. Search relevant source for existing components before proposing new ones; record paths/symbols and search scope, or the limitation. Do not invent options for a quota or claim a search you did not perform.
 - **Current system:** separate source-backed current behavior from the proposed change; cite the paths/symbols behind material claims. Label unknowns as unknown.

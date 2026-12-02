@@ -73,6 +73,26 @@ class TemplateAndFormatTests(Base):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('0 error(s), 0 warning(s)', result.stdout)
 
+    def test_design_without_full_wireframe_warns(self):
+        html = self.edited('<section id="d-wire"', '<section id="d-wire-x"')
+        result = self.check_html(html)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('no full wireframe', result.stdout)
+
+    def test_backend_design_with_na_wireframe_has_no_warning(self):
+        html = re.sub(r'<section id="d-wire".*?</section>',
+                      '<section id="d-wire" aria-labelledby="d-wire-t"><h2 id="d-wire-t">Full wireframe</h2><p>Wireframe: N/A (no user interface): backend API only.</p></section>',
+                      self.template, count=1, flags=re.S)
+        result = self.check_html(html)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn('no full wireframe', result.stdout)
+
+    def test_duplicate_ids_are_an_error(self):
+        html = self.edited('<section id="d-fail"', '<section id="d-glance"')
+        result = self.check_html(html)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('duplicate id "d-glance"', result.stdout)
+
     def test_extracts_design_glance(self):
         result = self.run_view(TEMPLATE, 'design', '--format', 'md')
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -143,6 +163,7 @@ class TemplateAndFormatTests(Base):
         panel = self.template[start:end]
 
         def legacy(text, tab, label):
+            text = re.sub(r'(id="|aria-labelledby="|href="#)v-', r'\g<1>%s-' % tab[0], text)  # unique ids in the copy
             return text.replace('verify', tab).replace('Verify', label)
 
         html = self.template.replace(button, legacy(button, 'qa', 'QA') + legacy(button, 'grade', 'Grade'), 1)

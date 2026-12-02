@@ -312,6 +312,8 @@ def check(page: str, html: str, legacy: bool) -> int:
             gates = re.findall(r'<p class="[^"]*\bgate\b[^"]*"', glance)
             if len(gates) != 1:
                 soft.append("tab %s: needs exactly one <p class=\"note gate\"> in the glance (found %d)" % (t, len(gates)))
+            if t == "design" and label != "n/a" and 'id="d-wire"' not in detail:
+                warns.append("tab design: the detailed report has no full wireframe (section id d-wire); add it for frontend or fullstack, or a Wireframe N/A line with the reason")
             if t == "design" and label != "n/a" and 'class="hero"' not in glance:
                 warns.append("tab design: the At a glance has no hero visual (<div class=\"hero\">: a compact mock for frontend, the system diagram for backend; or N/A with a reason)")
             if re.search(r"<pre\b", glance):
@@ -325,6 +327,9 @@ def check(page: str, html: str, legacy: bool) -> int:
                 errs.append("tab %s is %s but still has template placeholders (class tpl)" % (t, st))
     if re.search(r"<script data-sample", html) and (chip_of(html, "design") or "").lower() in ("approved", "done"):
         errs.append("the template's <script data-sample> simulation is still in a page whose Design tab is approved or done")
+    ids = re.findall(r'\sid="([^"]+)"', html)
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        errs.append('duplicate id "%s"; every id must be unique on the page' % dup)
     for w in warns:
         print("warning: " + w)
     for e in errs:

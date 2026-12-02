@@ -2,6 +2,9 @@
 
 | Symptom (script message) | Cause | Fix |
 |---|---|---|
+| `tab design: the detailed report has no full wireframe` (warning) | The Design detail has no `<section id="d-wire">` | For frontend or fullstack, add the full wireframe; otherwise add a `Wireframe: N/A` line with the reason |
+| `duplicate id "..."` | Two elements share an id, often a wireframe id that collides with the hero or a diagram | Rename one; wireframe ids start with `wf-` |
+| `duplicate id` on a page whose QA or Grade tab was copied from Verify | Copying the Verify panel repeats its ids | Rename the copied `v-` ids in each copy (for example `q-`, `g-`) |
 | `has unbalanced <div> tags; refusing to emit a truncated copy` | An unclosed element, or a stray `<div`, inside a panel | Fix the markup in that panel |
 | `a comment contains <div or </main>` | An HTML comment that the panel extractor would misread | Reword or remove the comment |
 | stderr: `emitted the glance only` | The full copy is over 12 KB (expected) | Pass the output to the renderer as is |
