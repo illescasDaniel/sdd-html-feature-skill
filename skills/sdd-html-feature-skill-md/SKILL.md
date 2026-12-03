@@ -1,5 +1,5 @@
 ---
-name: sdd-markdown-feature
+name: sdd-html-feature-skill-md
 description: 'Experimental. Visual Spec-Driven Development with one Markdown page per feature, rendered inline. Use when the project asks for the Markdown variant of the SDD workflow. Not for tiny fixes.'
 license: MIT
 metadata:

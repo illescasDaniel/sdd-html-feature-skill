@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / 'skills' / 'sdd-markdown-feature'
+SKILL = ROOT / 'skills' / 'sdd-html-feature-skill-md'
 MD_VIEW = SKILL / 'scripts' / 'md_view.py'
 WIRE_PNG = SKILL / 'scripts' / 'wire_png.py'
 TEMPLATE = SKILL / 'templates' / 'feature.md'
