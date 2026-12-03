@@ -2,6 +2,7 @@
 name: sdd-html-feature-skill-md
 description: 'Experimental. Visual Spec-Driven Development with one Markdown page per feature, rendered inline. Use when the project asks for the Markdown variant of the SDD workflow. Not for tiny fixes.'
 license: MIT
+permissions: [shell, file_read, file_write, env]
 version: "0.1.0"
 metadata:
   author: Daniel Illescas Romero <illescas.daniel@protonmail.com>
@@ -68,6 +69,8 @@ The gates, approval rules, reviewer rules, budgets and fix rounds are the same a
 | `scripts/md_view.py` | Renders one tab for chat, or lints the page | `PAGE TAB [--format html\|md] [--out FILE]`; `--check PAGE` | 0 ok (warnings only); 1 errors; 2 wrong usage |
 | `scripts/md_render.py` | The Markdown-to-HTML renderer that `md_view.py` imports; its look is in `scripts/md_render.css`. Not run directly | none | none |
 | `scripts/wire_png.py` | Screenshots a wireframe HTML file to PNG | `SOURCE.html OUT.png [--width N] [--height N]` | 0 ok; 1 no browser or no PNG; 2 wrong usage |
+
+These hosts have no `run_script` tool: run each script with `python3` through the shell, as shown under Rendering in chat.
 
 ## Requirements
 

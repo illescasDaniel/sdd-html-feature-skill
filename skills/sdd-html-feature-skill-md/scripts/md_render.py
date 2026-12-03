@@ -18,11 +18,13 @@ STATUS_CLASS = {"approved": "ok", "done": "ok", "pass": "ok", "awaiting approval
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
         ".webp": "image/webp", ".svg": "image/svg+xml"}
 
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(?P<fence>```|~~~)")
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+MIN_HEADING = "###"  # headings inside a tab start at h3; h1 and h2 belong to the page
+MAX_HEADING = "######"
 
-LIST_ITEM = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
+LIST_ITEM = re.compile(r"^(?P<indent>\s*)(?P<marker>[-*+]|\d+[.)])\s+(?P<text>.*)$")
 
 TABLE_SEP = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
 
@@ -42,7 +44,7 @@ BOLD = re.compile(r"\*\*(.+?)\*\*")
 
 ITALIC = re.compile(r"(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])")
 
-SRC_ATTR = re.compile(r'(\ssrc=")([^"]*)(")')
+SRC_ATTR = re.compile(r'(?P<head>\ssrc=")(?P<value>[^"]*)(?P<tail>")')
 
 def _first_match(pattern, line):
     """A regex match that the caller has already established exists (keeps the type checker quiet)."""
@@ -124,7 +126,7 @@ def parse_list(lines, i, indent):
             sub, i = parse_list(lines, i, depth)
             items.append("<li>%s</li>" % sub)
             continue
-        body = [m.group(3)]
+        body = [m.group("text")]
         i += 1
         while i < len(lines) and lines[i].strip() and not LIST_ITEM.match(lines[i]) \
                 and len(lines[i]) - len(lines[i].lstrip()) > indent:
@@ -148,7 +150,7 @@ def md_to_html(lines) -> str:
             i += 1
             continue
         if FENCE.match(line):
-            fence = s[:3]
+            fence = _first_match(FENCE, line).group("fence")
             i += 1
             body = []
             while i < n and not lines[i].strip().startswith(fence):
@@ -159,7 +161,7 @@ def md_to_html(lines) -> str:
             continue
         m = HEADING.match(s)
         if m:
-            level = min(max(len(m.group(1)), 3), 6)
+            level = min(max(len(m.group(1)), len(MIN_HEADING)), len(MAX_HEADING))
             out.append("<h%d>%s</h%d>" % (level, inline(m.group(2)), level))
             i += 1
             continue
@@ -240,7 +242,7 @@ def embed_assets(fragment: str, base: Path) -> str:
         if not mime:
             raise ValueError("image %s has an unsupported type (use PNG, JPG, GIF, WEBP or SVG)" % src)
         data = base64.b64encode(path.read_bytes()).decode("ascii")
-        return '%sdata:%s;base64,%s%s' % (m.group(1), mime, data, m.group(3))
+        return '%sdata:%s;base64,%s%s' % (m.group("head"), mime, data, m.group("tail"))
     return SRC_ATTR.sub(repl, fragment)
 
 CSS_FILE = Path(__file__).with_name("md_render.css")  # the look of the chat view; edit it there

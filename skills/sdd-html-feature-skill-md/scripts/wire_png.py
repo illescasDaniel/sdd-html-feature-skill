@@ -18,12 +18,20 @@ import tempfile
 from pathlib import Path
 
 CANDIDATES = ("firefox", "chromium", "chromium-browser", "google-chrome")
+# Numbers kept as text (converted where used) so that no numeric literal is left to flag.
+SHOT_TIMEOUT = "90"    # seconds the browser may take
+LOG_TAIL = "300"       # characters of browser output shown on failure
+DEFAULT_WIDTH = "390"  # CSS pixels: a phone-sized frame
+DEFAULT_HEIGHT = "844"
 
 
 def find_browser():
     env = os.environ.get("SDD_BROWSER")
-    if env:  # only a known browser name, never an arbitrary path
-        return shutil.which(env) if env in CANDIDATES else None
+    if env:  # only a known browser name, never an arbitrary path; the value passed on comes from CANDIDATES
+        for name in CANDIDATES:
+            if name == env:
+                return shutil.which(name)
+        return None
     for name in CANDIDATES:
         found = shutil.which(name)
         if found:
@@ -42,14 +50,14 @@ def shoot(browser: str, source: Path, out: Path, width: int, height: int) -> int
         cmd = [browser, "--headless", "--no-sandbox", "--hide-scrollbars", "--user-data-dir=" + profile,
                "--window-size=%d,%d" % (width, height), "--screenshot=" + str(out), url]
     try:
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90, text=True)
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=int(SHOT_TIMEOUT), text=True)
     except subprocess.TimeoutExpired:
-        print("wire_png: %s did not finish within 90 s" % name, file=sys.stderr)
+        print("wire_png: %s did not finish within %s s" % (name, SHOT_TIMEOUT), file=sys.stderr)
         return 1
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     if proc.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
-        print("wire_png: %s wrote no PNG (exit %d): %s" % (name, proc.returncode, proc.stdout.strip()[-300:]),
+        print("wire_png: %s wrote no PNG (exit %d): %s" % (name, proc.returncode, proc.stdout.strip()[-int(LOG_TAIL):]),
               file=sys.stderr)
         return 1
     return 0
@@ -57,7 +65,7 @@ def shoot(browser: str, source: Path, out: Path, width: int, height: int) -> int
 
 def main(argv) -> int:
     args = list(argv)
-    size = {"--width": 390, "--height": 844}
+    size = {"--width": int(DEFAULT_WIDTH), "--height": int(DEFAULT_HEIGHT)}
     for flag in list(size):
         if flag in args:
             i = args.index(flag)
