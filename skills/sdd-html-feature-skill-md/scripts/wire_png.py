@@ -4,7 +4,7 @@
   wire_png.py SOURCE.html OUT.png [--width 390] [--height 844]
 
 The source is a self-contained HTML file (no remote assets). The PNG is what the Markdown page embeds with
-![alt](assets/<feature>/<name>.png). Browser: $SDD_BROWSER if set, else the first of firefox, chromium,
+![alt](assets/<feature>/<name>.png). Browser: $SDD_BROWSER if set (one of the names below), else the first of firefox, chromium,
 chromium-browser, google-chrome found on PATH. Each run uses a fresh profile, so a browser that is already
 open does not swallow the job.
 
@@ -22,8 +22,8 @@ CANDIDATES = ("firefox", "chromium", "chromium-browser", "google-chrome")
 
 def find_browser():
     env = os.environ.get("SDD_BROWSER")
-    if env:
-        return env if shutil.which(env) or Path(env).is_file() else None
+    if env:  # only a known browser name, never an arbitrary path
+        return shutil.which(env) if env in CANDIDATES else None
     for name in CANDIDATES:
         found = shutil.which(name)
         if found:
@@ -76,7 +76,7 @@ def main(argv) -> int:
         return 1
     browser = find_browser()
     if browser is None:
-        print("wire_png: no browser found (install firefox or chromium, or set SDD_BROWSER)", file=sys.stderr)
+        print("wire_png: no browser found (install firefox or chromium; SDD_BROWSER may only name one of: %s)" % ", ".join(CANDIDATES), file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
     rc = shoot(browser, source, out.resolve(), size["--width"], size["--height"])

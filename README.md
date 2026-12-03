@@ -28,6 +28,14 @@ npx skills add https://github.com/illescasDaniel/sdd-html-feature-skill/tree/dev
 
 Ask your agent to use `sdd-html-feature-beta` for a feature. Review the HTML page and approve each gate in chat. See the [manual installation instructions](docs/guide.md#use).
 
+## Experimental: Markdown variant
+
+`sdd-html-feature-skill-md` exists only on this branch. It keeps the same approval gates, but each feature is one Markdown page, `sdd/<feature>.md`, instead of an HTML page. A Python script renders each tab for chat as an inline HTML view or as Markdown, and wireframes are PNG files under `sdd/assets/<feature>/`. It is an experiment and may be dropped. NVIDIA SkillEvaluator 0.9.0 gives it **A, 96.5/100** with Tier 1 passing all 12 validators; the remaining medium advisories are an undeclared tool scope and the subprocess call in the screenshot helper, which needs a browser ([raw reports](docs/evaluations/2026-12-03-markdown/after-tier1.md)). Install it from this branch:
+
+```bash
+npx skills add https://github.com/illescasDaniel/sdd-html-feature-skill/tree/feature/markdown/skills/sdd-html-feature-skill-md
+```
+
 ## Requirements and limits
 
 Python 3 runs the page checker and report extractor. Your agent host may not support inline interactive HTML; the saved page remains available locally. QA and grading use independent agents when available, with documented limits and opt-outs. A page interaction is a simulation, not an approval.

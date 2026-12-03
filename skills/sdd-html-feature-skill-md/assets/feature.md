@@ -53,9 +53,7 @@ The report table renders rows from `src/report/table.py` (`render_rows`). There 
 
 #### Full wireframe
 
-Frontend and fullstack features show each changed screen in each state. Wireframe sources live in `assets/csv-export/`; the PNG is what the page embeds.
-
-![Report screen with export button, success and F1 states](assets/csv-export/wf-report.png)
+Frontend and fullstack features show each changed screen in each state. The wireframe source is `csv-export/wf-report.html`; `scripts/wire_png.py` turns it into a PNG, and the page embeds that PNG as an image (the PNG is generated, not shipped with the skill).
 
 Wireframe: the report toolbar gains one "Export CSV" button; the F1 state shows an inline message under the toolbar.
 
@@ -130,7 +128,7 @@ Not started.
 
 ### At a glance
 
-No approvals recorded yet. Each approval is recorded here only when it is received in chat.
+The record stays empty until the user approves in chat. Add one row per approval received.
 
 ### Detailed report
 

@@ -5,6 +5,7 @@ import importlib.util
 import io
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / 'skills' / 'sdd-html-feature-skill-md'
 MD_VIEW = SKILL / 'scripts' / 'md_view.py'
 WIRE_PNG = SKILL / 'scripts' / 'wire_png.py'
-TEMPLATE = SKILL / 'templates' / 'feature.md'
-TEMPLATE_ASSETS = SKILL / 'templates' / 'assets'
+TEMPLATE = SKILL / 'assets' / 'feature.md'
+TEMPLATE_ASSETS = SKILL / 'assets'
 
 
 def load(name, path):
@@ -26,6 +27,8 @@ def load(name, path):
     return mod
 
 
+sys.path.insert(0, str(SKILL / 'scripts'))  # md_view imports its renderer from the same folder
+import md_render as render  # noqa: E402
 md = load('md_view', MD_VIEW)
 wire = load('wire_png', WIRE_PNG)
 
@@ -34,9 +37,11 @@ def make_project(tmp: Path, md_text: Optional[str] = None) -> Path:
     """A sdd/ folder with the template (or given text) and the template's assets."""
     sdd = tmp / 'sdd'
     (sdd / 'assets').mkdir(parents=True, exist_ok=True)
-    shutil.copytree(TEMPLATE_ASSETS, sdd / 'assets', dirs_exist_ok=True)
+    shutil.copytree(TEMPLATE_ASSETS / 'csv-export', sdd / 'assets' / 'csv-export', dirs_exist_ok=True)
     page = sdd / 'csv-export.md'
-    page.write_text(md_text if md_text is not None else TEMPLATE.read_text(encoding='utf-8'), encoding='utf-8')
+    text = md_text if md_text is not None else TEMPLATE.read_text(encoding='utf-8')
+    # the template's image path is relative to the template; the page reads it from sdd/assets/<feature>/
+    page.write_text(text.replace('](csv-export/', '](assets/csv-export/'), encoding='utf-8')
     return page
 
 
@@ -105,13 +110,13 @@ class LintTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
     def test_lists_nest_and_tables_render(self):
-        html = md.md_to_html(['- one', '  - nested', '- two', '', '| A | B |', '|---|---|', '| 1 | 2 |'])
+        html = render.md_to_html(['- one', '  - nested', '- two', '', '| A | B |', '|---|---|', '| 1 | 2 |'])
         self.assertIn('<ul><li>one<ul><li>nested</li></ul></li><li>two</li></ul>', html)
         self.assertIn('<th>A</th>', html)
         self.assertIn('<td>2</td>', html)
 
     def test_text_is_escaped_but_allowed_inline_tags_pass(self):
-        html = md.md_to_html(['a <b>bold</b> & <script>x</script> `code <tag>` **strong**'])
+        html = render.md_to_html(['a <b>bold</b> & <script>x</script> `code <tag>` **strong**'])
         self.assertIn('<b>bold</b>', html)
         self.assertIn('&amp;', html)
         self.assertIn('&lt;script&gt;', html)
@@ -120,15 +125,15 @@ class RenderTests(unittest.TestCase):
 
     def test_raw_svg_block_passes_through(self):
         svg = ['<svg class="dg" viewBox="0 0 10 10"><rect class="n" x="0" y="0" width="5" height="5"/></svg>']
-        self.assertIn(svg[0], md.md_to_html(svg))
+        self.assertIn(svg[0], render.md_to_html(svg))
 
     def test_gate_paragraph_gets_its_class(self):
-        self.assertIn('class="note gate"', md.md_to_html(['**Gate:** Reply **design approved**.']))
+        self.assertIn('class="note gate"', render.md_to_html(['**Gate:** Reply **design approved**.']))
 
     def test_markdown_view_replaces_visuals_and_keeps_details_text(self):
         lines = ['Intro.', '', '<svg viewBox="0 0 1 1"></svg>', '', '<details class="questions" open>',
                  '<summary>Open questions</summary>', '', '**Q1.** Scope?', '', '</details>']
-        text = "\n".join(md.strip_raw_html(lines))
+        text = "\n".join(render.strip_raw_html(lines))
         self.assertIn('Visual: open the page', text)
         self.assertIn('Open questions', text)
         self.assertIn('**Q1.** Scope?', text)
@@ -145,17 +150,17 @@ class AssetTests(unittest.TestCase):
     def test_local_png_is_embedded_as_data_uri(self):
         png = self.tmp / 'a.png'
         png.write_bytes(b'\x89PNG\r\n\x1a\nfake')
-        out = md.embed_assets('<img alt="x" src="a.png">', self.tmp)
+        out = render.embed_assets('<img alt="x" src="a.png">', self.tmp)
         expected = base64.b64encode(png.read_bytes()).decode('ascii')
         self.assertIn('src="data:image/png;base64,%s"' % expected, out)
 
     def test_remote_and_data_sources_are_left_alone(self):
         html = '<img src="https://example.com/a.png"><img src="data:image/png;base64,AAAA">'
-        self.assertEqual(md.embed_assets(html, self.tmp), html)
+        self.assertEqual(render.embed_assets(html, self.tmp), html)
 
     def test_missing_image_raises(self):
         with self.assertRaises(ValueError):
-            md.embed_assets('<img src="nope.png">', self.tmp)
+            render.embed_assets('<img src="nope.png">', self.tmp)
 
 
 class CliTests(unittest.TestCase):
@@ -173,7 +178,6 @@ class CliTests(unittest.TestCase):
         self.assertIn('<section class="glance">', out)
         self.assertIn('<details class="report">', out)
         self.assertIn('chip wait', out)
-        self.assertIn('data:image/png;base64,', out)  # the wireframe is embedded
 
     def test_md_format_is_glance_only(self):
         rc, out, _ = run_cli([str(self.page), 'design', '--format', 'md'])
@@ -206,7 +210,7 @@ class WireframeTests(unittest.TestCase):
 
     def test_no_browser_is_reported(self):
         old = os.environ.get('SDD_BROWSER')
-        os.environ['SDD_BROWSER'] = str(self.tmp / 'no-such-browser')
+        os.environ['SDD_BROWSER'] = '/bin/sh'  # an arbitrary path is refused
         try:
             self.assertIsNone(wire.find_browser())
         finally:

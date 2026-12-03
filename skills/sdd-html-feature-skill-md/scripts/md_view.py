@@ -18,43 +18,37 @@ fenced code, > quotes, --- rules, **bold**, *italic*, `code`, [links](url), ![im
 
 --check: structural lint. Exit 0 with warnings only, 1 on errors, 2 on wrong usage.
 """
-import base64
+
 import html as htmllib
 import re
 import sys
 from pathlib import Path
 
+from md_render import (  # noqa: E402  (the renderer sits beside this file)
+    FENCE,
+    STATUS_CLASS,
+    TAB_NAMES,
+    html_fragment,
+    markdown_view,
+)
+
 TABS = {"design": "design", "spec": "spec", "arch": "arch", "architecture": "arch", "build": "build",
         "verify": "verify", "appr": "appr", "approvals": "appr"}
-TAB_NAMES = {"design": "Design", "spec": "Spec", "arch": "Architecture", "build": "Build",
-             "verify": "Verify", "appr": "Approvals"}
+
 REQUIRED_TABS = ("design", "spec", "arch", "build", "verify", "appr")
-STATUS_CLASS = {"approved": "ok", "done": "ok", "pass": "ok", "awaiting approval": "wait",
-                "in progress": "wait", "not started": "todo", "blocked": "bad", "needs work": "bad",
-                "n/a": "todo", "skipped": "todo", "unavailable": "todo"}
+
 FEATURE_STATUS = ("in-progress", "paused", "done", "dropped", "superseded")
+
 META_REQUIRED = ("sdd-id", "sdd-summary", "sdd-status", "sdd-updated")
-MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
-        ".webp": "image/webp", ".svg": "image/svg+xml"}
-FENCE = re.compile(r"^\s*(```|~~~)")
-HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
-LIST_ITEM = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
-TABLE_SEP = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
-RULE = re.compile(r"^(-{3,}|\*{3,}|_{3,})$")
-RAW_START = re.compile(r"^\s{0,3}<(/?[a-zA-Z][\w-]*|!--)")
-INLINE_TAG = re.compile(r"</?(?:span|br|kbd|sub|sup|mark|small|b|i|u|em|strong)(?:\s[^<>]*)?/?>")
-CODE_SPAN = re.compile(r"(`[^`\n]+`)")
-IMG = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
-LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
-BOLD = re.compile(r"\*\*(.+?)\*\*")
-ITALIC = re.compile(r"(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])")
-SRC_ATTR = re.compile(r'(\ssrc=")([^"]*)(")')
+
 REMOTE_TAG = re.compile(r"<(img|script|iframe|link|source|video|audio|embed|object|image|use)\b[^>]*"
                         r"\b(src|href|srcset|data|xlink:href)\s*=\s*[\"']?(https?:)?//", re.I)
-REMOTE_MD_IMG = re.compile(r"!\[[^\]]*\]\(\s*(https?:)?//", re.I)
-LOCAL_REFS = (re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)"), re.compile(r'\ssrc="([^"]*)"'))
-ID_ATTR = re.compile(r'\sid="([^"]+)"')
 
+REMOTE_MD_IMG = re.compile(r"!\[[^\]]*\]\(\s*(https?:)?//", re.I)
+
+LOCAL_REFS = (re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)"), re.compile(r'\ssrc="([^"]*)"'))
+
+ID_ATTR = re.compile(r'\sid="([^"]+)"')
 
 def emit(text: str) -> None:
     buffer = getattr(sys.stdout, "buffer", None)  # a real terminal or pipe; StringIO in tests has no buffer
@@ -63,21 +57,9 @@ def emit(text: str) -> None:
     else:
         sys.stdout.write(text)
 
-
 def fail(msg: str) -> int:
     print("md_view: " + msg, file=sys.stderr)
     return 1
-
-
-def _first_match(pattern, line):
-    """A regex match that the caller has already established exists (keeps the type checker quiet)."""
-    m = pattern.match(line)
-    if m is None:
-        raise ValueError("line does not match %s: %r" % (pattern.pattern, line))
-    return m
-
-
-# ---------- page structure ----------
 
 def fenced_lines(lines):
     """Yield (index, line, fenced); fenced is True for every line inside or on a code fence."""
@@ -94,10 +76,8 @@ def fenced_lines(lines):
         else:
             yield i, line, False
 
-
 def unfenced(lines):
     return "\n".join(line for _, line, fenced in fenced_lines(lines) if not fenced)
-
 
 def split_frontmatter(text: str):
     """(meta, body lines). Frontmatter is optional but must close when opened."""
@@ -114,14 +94,12 @@ def split_frontmatter(text: str):
         lines = lines[end + 1:]
     return meta, lines
 
-
 def page_title(lines) -> str:
     for _, line, fenced in fenced_lines(lines):
         m = None if fenced else re.match(r"^#\s+(.+?)\s*$", line)
         if m:
             return m.group(1)
     return ""
-
 
 def split_tabs(lines):
     """Each '## ' section in order: {'name', 'id' (None when unknown), 'lines'}."""
@@ -136,13 +114,11 @@ def split_tabs(lines):
             cur["lines"].append(line)
     return tabs
 
-
 def h3_index(lines, title):
     for i, line, fenced in fenced_lines(lines):
         if not fenced and line.strip().lower() == "### " + title.lower():
             return i
     return None
-
 
 def split_tab(lines):
     """Status, At a glance lines (or None), Detailed report lines (or None), and lines before the glance."""
@@ -163,263 +139,6 @@ def split_tab(lines):
     before =[l for l in lines[:before_end] if l.strip() and not re.match(r"^>\s*status:", l, re.I)]
     return {"status": status, "glance": glance, "report": report, "before": before,
             "order_ok": not (g is not None and r is not None and r < g)}
-
-
-# ---------- Markdown to HTML ----------
-
-def inline_text(s: str) -> str:
-    out, pos = [], 0
-    for m in INLINE_TAG.finditer(s):
-        out.append(_rich(s[pos:m.start()]))
-        out.append(m.group(0))
-        pos = m.end()
-    out.append(_rich(s[pos:]))
-    return "".join(out)
-
-
-def _rich(s: str) -> str:
-    s = htmllib.escape(s)
-    s = IMG.sub(lambda m: '<img alt="%s" src="%s">' % (m.group(1), m.group(2)), s)
-    s = LINK.sub(lambda m: '<a href="%s">%s</a>' % (m.group(2), m.group(1)), s)
-    s = BOLD.sub(r"<strong>\1</strong>", s)
-    return ITALIC.sub(r"<em>\1</em>", s)
-
-
-def inline(text: str) -> str:
-    out = []
-    for k, piece in enumerate(CODE_SPAN.split(text)):
-        if k % 2:
-            out.append("<code>%s</code>" % htmllib.escape(piece[1:-1]))
-        else:
-            out.append(inline_text(piece))
-    return "".join(out)
-
-
-def split_row(s: str):
-    s = s[1:] if s.startswith("|") else s
-    s = s[:-1] if s.endswith("|") and not s.endswith("\\|") else s
-    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", s)]
-
-
-def table_html(head, rows) -> str:
-    width = len(head)
-    body = "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % inline(c) for c in (r + [""] * (width - len(r)))[:width])
-                   for r in rows)
-    ths = "".join("<th>%s</th>" % inline(c) for c in head)
-    return '<div class="scroll"><table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (ths, body)
-
-
-def starts_block(lines, i) -> bool:
-    line = lines[i]
-    s = line.strip()
-    if not s:
-        return True
-    if FENCE.match(line) or HEADING.match(s) or s.startswith(">") or LIST_ITEM.match(line):
-        return True
-    if RULE.match(s) or RAW_START.match(line):
-        return True
-    return s.startswith("|") and i + 1 < len(lines) and "|" in lines[i + 1] and bool(TABLE_SEP.match(lines[i + 1].strip()))
-
-
-def parse_list(lines, i, indent):
-    """List items at this indentation starting at lines[i]; returns (html, next index)."""
-    ordered = _first_match(LIST_ITEM, lines[i]).group(2)[0].isdigit()
-    items = []
-    while i < len(lines):
-        line = lines[i]
-        if not line.strip():
-            j = i
-            while j < len(lines) and not lines[j].strip():
-                j += 1
-            nxt = LIST_ITEM.match(lines[j]) if j < len(lines) else None
-            if nxt and len(nxt.group(1)) == indent:
-                i = j
-                continue
-            break
-        m = LIST_ITEM.match(line)
-        if not m:
-            break
-        depth = len(m.group(1))
-        if depth < indent:
-            break
-        if depth > indent:  # an item indented under no parent: nest it as its own list item
-            sub, i = parse_list(lines, i, depth)
-            items.append("<li>%s</li>" % sub)
-            continue
-        body = [m.group(3)]
-        i += 1
-        while i < len(lines) and lines[i].strip() and not LIST_ITEM.match(lines[i]) \
-                and len(lines[i]) - len(lines[i].lstrip()) > indent:
-            body.append(lines[i].strip())
-            i += 1
-        sub = ""
-        if i < len(lines):
-            nested = LIST_ITEM.match(lines[i])
-            if nested and len(nested.group(1)) > indent:
-                sub, i = parse_list(lines, i, len(nested.group(1)))
-        items.append("<li>%s%s</li>" % (inline(" ".join(body)), sub))
-    tag = "ol" if ordered else "ul"
-    return "<%s>%s</%s>" % (tag, "".join(items), tag), i
-
-
-def md_to_html(lines) -> str:
-    out, i, n = [], 0, len(lines)
-    while i < n:
-        line = lines[i]
-        s = line.strip()
-        if not s:
-            i += 1
-            continue
-        if FENCE.match(line):
-            fence = s[:3]
-            i += 1
-            body = []
-            while i < n and not lines[i].strip().startswith(fence):
-                body.append(lines[i])
-                i += 1
-            i += 1
-            out.append("<pre><code>%s</code></pre>" % htmllib.escape("\n".join(body)))
-            continue
-        m = HEADING.match(s)
-        if m:
-            level = min(max(len(m.group(1)), 3), 6)
-            out.append("<h%d>%s</h%d>" % (level, inline(m.group(2)), level))
-            i += 1
-            continue
-        if RULE.match(s):
-            out.append("<hr>")
-            i += 1
-            continue
-        if s.startswith(">"):
-            body = []
-            while i < n and lines[i].strip().startswith(">"):
-                body.append(re.sub(r"^\s*>\s?", "", lines[i]))
-                i += 1
-            out.append("<blockquote>%s</blockquote>" % md_to_html(body))
-            continue
-        if s.startswith("|") and i + 1 < n and "|" in lines[i + 1] and TABLE_SEP.match(lines[i + 1].strip()):
-            head = split_row(s)
-            i += 2
-            rows = []
-            while i < n and lines[i].strip().startswith("|"):
-                rows.append(split_row(lines[i].strip()))
-                i += 1
-            out.append(table_html(head, rows))
-            continue
-        if LIST_ITEM.match(line):
-            html_list, i = parse_list(lines, i, len(_first_match(LIST_ITEM, line).group(1)))
-            out.append(html_list)
-            continue
-        if RAW_START.match(line):
-            block = []
-            while i < n and lines[i].strip():
-                block.append(lines[i])
-                i += 1
-            out.append("\n".join(block))
-            continue
-        para = [s]
-        i += 1
-        while i < n and not starts_block(lines, i):
-            para.append(lines[i].strip())
-            i += 1
-        text = " ".join(para)
-        cls = ' class="note gate"' if text.startswith("**Gate:**") else ""
-        out.append("<p%s>%s</p>" % (cls, inline(text)))
-    return "\n".join(out)
-
-
-def strip_raw_html(lines):
-    """Markdown view: a raw HTML block (diagram, visual) becomes one placeholder line."""
-    out, i, n = [], 0, len(lines)
-    fence = None
-    while i < n:
-        line = lines[i]
-        if fence is None and FENCE.match(line):
-            fence = _first_match(FENCE, line).group(1)
-        elif fence is not None and line.strip().startswith(fence):
-            fence = None
-        elif fence is None and RAW_START.match(line):
-            block = []
-            while i < n and lines[i].strip():
-                block.append(lines[i])
-                i += 1
-            if re.search(r"<(svg|img|div|figure|table|picture)\b", "\n".join(block), re.I):
-                out.append("_[Visual: open the page in an HTML viewer to see it]_")
-            else:  # details, summary and similar wrappers: keep their text, drop the tags
-                out.extend(text for text in (re.sub(r"<[^>]+>", "", b).strip() for b in block) if text)
-            continue
-        out.append(line)
-        i += 1
-    return out
-
-
-# ---------- assets ----------
-
-def embed_assets(fragment: str, base: Path) -> str:
-    def repl(m):
-        src = htmllib.unescape(m.group(2))
-        if re.match(r"(data:|https?:|//|#)", src, re.I):
-            return m.group(0)
-        path = (base / src)
-        if not path.is_file():
-            raise ValueError("image %s not found next to the page" % src)
-        mime = MIME.get(path.suffix.lower())
-        if not mime:
-            raise ValueError("image %s has an unsupported type (use PNG, JPG, GIF, WEBP or SVG)" % src)
-        data = base64.b64encode(path.read_bytes()).decode("ascii")
-        return '%sdata:%s;base64,%s%s' % (m.group(1), mime, data, m.group(3))
-    return SRC_ATTR.sub(repl, fragment)
-
-
-# ---------- rendering ----------
-
-CSS = """
-.sdd{--ink:var(--text-primary,#172b3a);--line:var(--border,#b8c8ce);--teal:#14b8a6;--vio:#8b5cf6;--amb:#f59e0b;--grn:#22c55e;--blue:#3b82f6;--fail:#f43f5e;color:var(--ink);font:14px/1.55 var(--font-sans,system-ui,sans-serif);margin:0}
-.sdd *{box-sizing:border-box}.sdd p,.sdd li{max-width:72ch}.sdd h3{font-size:14px;margin:12px 0 4px}.sdd h4{font-size:13px;margin:10px 0 4px}
-.sdd code{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;background:color-mix(in srgb,var(--teal) 12%,transparent);padding:0 .3em;border-radius:4px;overflow-wrap:anywhere}
-.sdd pre{overflow:auto;background:var(--bg-neutral,color-mix(in srgb,var(--teal) 6%,transparent));border:1px solid var(--line);border-radius:6px;padding:8px}
-.sdd pre code{background:none;padding:0}
-.tabhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}.crumb{font-weight:500;opacity:.7;font-size:12px}.tabname{font-size:16px;font-weight:500}
-.chip{display:inline-block;font-size:11px;font-weight:500;padding:0 8px;border-radius:99px;border:1.5px solid var(--cc,var(--teal));background:color-mix(in srgb,var(--cc,var(--teal)) 15%,transparent);margin:0 4px 3px 0;white-space:nowrap}
-.chip.ok{--cc:var(--grn)}.chip.wait{--cc:var(--amb)}.chip.bad{--cc:var(--fail);border-style:dashed}.chip.todo{--cc:var(--vio);border-style:dashed}
-section.glance{border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:8px;padding:6px 14px;margin:8px 0}
-.note{border-left:4px solid var(--teal);padding:6px 12px;margin:8px 0;background:color-mix(in srgb,var(--teal) 10%,transparent);border-radius:0 6px 6px 0}
-.note.gate{border-left-color:var(--amb);background:color-mix(in srgb,var(--amb) 12%,transparent)}
-.sdd img{max-width:100%;height:auto;border-radius:6px;display:block;margin:6px 0}
-.scroll{overflow:auto;margin:8px 0}table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;min-width:6rem}thead th{border-bottom:2px solid var(--teal)}
-details.report{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}details summary{cursor:pointer;font-weight:500}
-.src{font-size:12px;opacity:.7;margin:8px 0 0}
-.dg{display:block;width:100%;height:auto;color:var(--ink)}.dg .t{font-size:11px;fill:currentColor}.dg .h{font-size:12px;font-weight:500;fill:currentColor}.dg .tag{font-size:10px;font-weight:500;fill:currentColor}
-.dg .n{fill:var(--surface-2,transparent);stroke:currentColor;stroke-width:1.5}.dg .hd{fill:color-mix(in srgb,var(--teal) 22%,transparent);stroke:var(--teal);stroke-width:2}
-.dg .ex{fill:color-mix(in srgb,var(--blue) 14%,transparent);stroke:var(--blue)}.dg .chg{fill:color-mix(in srgb,var(--amb) 20%,transparent);stroke:var(--amb)}
-.dg .new{fill:color-mix(in srgb,var(--grn) 16%,transparent);stroke:var(--grn);stroke-width:2}.dg .def{fill:color-mix(in srgb,var(--vio) 12%,transparent);stroke:var(--vio);stroke-width:2;stroke-dasharray:5 3}
-.dg .fr{fill:color-mix(in srgb,var(--fail) 7%,transparent);stroke:var(--fail);stroke-width:1.5;stroke-dasharray:6 3}.dg .ln{stroke:currentColor;stroke-width:1.5;fill:none}.dg .ar{fill:currentColor}
-"""
-
-
-def html_fragment(title: str, page: str, tab_id: str, tab: dict, base: Path) -> str:
-    status = (tab["status"] or "unknown").lower()
-    cls = STATUS_CLASS.get(status, "wait")
-    glance = md_to_html(tab["glance"] or [])
-    report = md_to_html(tab["report"] or []) if tab["report"] else ""
-    detail = '<details class="report"><summary>Detailed report</summary>%s</details>' % report if report.strip() else ""
-    body = ('<header class="tabhead"><span class="crumb">%s</span><span class="tabname">%s</span>'
-            '<span class="chip %s">%s</span></header>\n<section class="glance">%s</section>\n%s\n'
-            '<p class="src">Source: <code>%s#%s</code></p>') % (
-        htmllib.escape(title), TAB_NAMES[tab_id], cls, htmllib.escape(status), glance, detail,
-        htmllib.escape(page), tab_id)
-    return embed_assets("<style>%s</style>\n<div class=\"sdd\">\n%s\n</div>\n" % (CSS, body), base)
-
-
-def markdown_view(title: str, page: str, tab_id: str, tab: dict) -> str:
-    status = tab["status"] or "unknown"
-    text = "\n".join(strip_raw_html(tab["glance"] or [])).strip()
-    return "**%s tab: %s** (%s)\n\n%s\n\nDetailed report: %s#%s\n" % (
-        TAB_NAMES[tab_id], status, title, text, page, tab_id)
-
-
-# ---------- check ----------
 
 def check(path: Path, text: str) -> int:
     errs, warns = [], []
@@ -509,9 +228,6 @@ def check(path: Path, text: str) -> int:
     print("%s: %d error(s), %d warning(s)" % (path, len(errs), len(warns)))
     return 1 if errs else 0
 
-
-# ---------- main ----------
-
 def take_option(args, name):
     if name not in args:
         return None
@@ -521,7 +237,6 @@ def take_option(args, name):
     value = args[i + 1]
     del args[i:i + 2]
     return value
-
 
 def main(argv) -> int:
     args = list(argv)
@@ -571,7 +286,6 @@ def main(argv) -> int:
         return 0
     emit(fragment)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
