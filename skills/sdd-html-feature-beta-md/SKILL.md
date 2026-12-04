@@ -1,5 +1,5 @@
 ---
-name: sdd-html-feature-skill-md
+name: sdd-html-feature-beta-md
 description: 'Experimental. Visual Spec-Driven Development with one Markdown page per feature, rendered inline. Use when the project asks for the Markdown variant of the SDD workflow. Not for tiny fixes.'
 license: MIT
 permissions: [shell, file_read, file_write, env]
@@ -60,7 +60,17 @@ python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md design --format md      
 
 ## Gates and the rest of the workflow
 
-The gates, approval rules, reviewer rules, budgets and fix rounds are the same as in `sdd-html-feature-beta`, and that skill's `SKILL.md` is the reference. Two differences: the Approvals tab is a table in Markdown, and the spec index reads `sdd/<feature>.md` directly. Read [references/markdown-page.md](references/markdown-page.md) for the exact tab rules.
+The gates, approval rules and reviewer rules are the same as in `sdd-html-feature-beta`, and that skill's `SKILL.md` is the reference. Two differences: the Approvals tab is a table in Markdown, and the spec index reads `sdd/<feature>.md` directly. The QA, grade and fix budgets are set by the Verification section below, which replaces beta's. Read [references/markdown-page.md](references/markdown-page.md) for the exact tab rules.
+
+## Verification (QA and grade)
+
+This section replaces beta's QA, grade and fix budgets for this variant.
+
+- **Runs.** Each approved revision gets at most one QA run and one grade run, started automatically after the build. Skip either if the user replied `no QA` or `no grade`, or under beta's n/a and unavailable rules. One extra run (a QA or grader re-run) happens only when the user asks for it in chat. Never re-spawn just to get a PASS. The architecture gate line reads: "After the build, QA and an independent grader run once each automatically. A re-run happens only if you ask. Reply `no QA` or `no grade` to skip either." A QA re-check the grader asks for is listed under Not verified unless the user asks for it.
+- **Order.** Build gate passes, then QA, then a fix round if QA found defects, then the grader on the post-fix state, then a fix round if needed, then handoff. Fixes made after the grade are re-checked with the quality gate only and listed as not re-graded.
+- **Fix to pass.** Every QA defect (`Q#`, result `differs`, or an `extra` probe that found a defect) and every grader finding behind a PARTIAL or FAIL criterion (`G#`) carries a Fix to pass: the exact change with its file and location, and the new or changed test that proves it. The test must fail on the current code and pass after the fix. QA and the grader write the Fix to pass; when you spawn them, ask for it in this form, in place of beta's "smallest fix" or "corrective action". The implementer copies it unchanged and never writes or edits one. Where the approved spec already decides the behaviour but no scenario or test covers it, the fix is a new test that pins it. If a test would decide behaviour the approved spec leaves open, the reviewer labels the finding *requirement*; its Fix to pass is then the proposed change to the owning tab, not code, and follows beta's gate-reopening rule. The implementer never relabels a finding. A finding that cannot be made this specific stays open as a limitation; do not guess a fix.
+- **Fix budget.** At most two fix rounds per approved revision, shared by QA and grade findings. A round applies the Fix to pass items, reruns the quality gate and re-checks the affected scenarios yourself (labelled not independent; no new spawn). When the budget is spent, stop, record what was fixed, declined and still open, and hand over.
+- **Page lint and paths.** Wherever beta's SKILL.md, references or agents say `inline_view.py` or `sdd/<feature>.html`, use `python3 <skill-dir>/scripts/md_view.py` and `sdd/<feature>.md` instead, where `<skill-dir>` is this skill's folder. QA and the grader read `sdd/<feature>.md`. `sdd_index.py` is not shipped here.
 
 ## Scripts
 
@@ -76,6 +86,7 @@ These hosts have no `run_script` tool: run each script with `python3` through th
 
 - Python 3, standard library only.
 - firefox or chromium, only for the PNG wireframe step.
+- `sdd-html-feature-beta` installed alongside, for its `SKILL.md` and `agents/` (qa-tester, code-grader, design-reviewer).
 
 ## Examples
 
