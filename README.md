@@ -2,7 +2,7 @@
 
 # sdd-html-feature-beta
 
-This `develop` branch provides the beta skill alongside the stable `sdd-html-feature`; install it as `sdd-html-feature-beta` without replacing the stable install.
+The `develop` branch provides the beta skill alongside the stable `sdd-html-feature`; install it as `sdd-html-feature-beta` without replacing the stable install.
 
 Visual spec-driven development in a single, self-contained HTML page per feature. Review the design, specification and architecture through separate approval gates, challenge the proposal with a fresh reviewer before architecture approval, then build, test and independently verify the result.
 
@@ -30,13 +30,11 @@ Ask your agent to use `sdd-html-feature-beta` for a feature. Review the HTML pag
 
 ## Experimental: Markdown variant
 
-`sdd-html-feature-beta-md` exists only on this branch. It keeps the same approval gates, but each feature is one Markdown page, `sdd/<feature>.md`, instead of an HTML page. A Python script renders each tab for chat as an inline HTML view or as Markdown, and wireframes are PNG files under `sdd/assets/<feature>/`. It is an experiment and may be dropped. NVIDIA SkillEvaluator 0.9.0 gives it **A, 100/100** with Tier 1 passing all 12 validators. The one remaining medium advisory is the subprocess call in the screenshot helper, which must launch a browser ([raw reports](docs/evaluations/2026-12-03-markdown/final-tier1.md)). Install it from this branch:
+`sdd-html-feature-beta-md` exists only on this branch. It keeps the same approval gates, but each feature is one Markdown page, `sdd/<feature>.md`, instead of an HTML page. A Python script renders each tab for chat as an inline HTML view or as Markdown, and wireframes are PNG files under `sdd/assets/<feature>/`. It is an experiment and may be dropped. NVIDIA SkillEvaluator 1.3.1 (run on 4 December 2026) gives the forked skill **A, 100/100**. Tier 1 passes all 12 validators, and Tier 2 (deduplication) passes. Tier 3 (live agent evaluation) has not run, so publication is still incomplete. The remaining medium advisory is the subprocess call in the screenshot helper, which must launch a browser; it is accepted and documented in the skill's Limitations ([raw reports](docs/evaluations/2026-12-04-markdown-fork/)). Install it from this branch:
 
 ```bash
 npx skills add https://github.com/illescasDaniel/sdd-html-feature-skill/tree/feature/markdown/skills/sdd-html-feature-beta-md
 ```
-
-It also needs `sdd-html-feature-beta` installed alongside, for its `SKILL.md` and `agents/` (QA, grader and design reviewer).
 
 ## Requirements and limits
 

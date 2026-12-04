@@ -7,7 +7,7 @@
 TAB: design, spec, arch, build, verify, appr (aliases: architecture, approvals).
 html (default): a self-contained fragment for an HTML renderer (Claude desktop show_widget, T3 html_render):
   a header with the tab's status, its "At a glance" open, the detailed report in one <details>, a source line.
-  Local images (PNG, JPG, GIF, WEBP, SVG) are embedded as data: URIs, so the fragment works without the page's folder.
+  Local images (PNG, JPG, GIF, WEBP, SVG) are embedded inline, so the fragment works without the page's folder.
 md: the tab's "At a glance" as Markdown, for hosts without an HTML renderer. Raw HTML blocks (diagrams) become a placeholder.
 --out FILE (html only): write the fragment to FILE and print its absolute path.
 

@@ -53,7 +53,7 @@ The report table renders rows from `src/report/table.py` (`render_rows`). There 
 
 #### Full wireframe
 
-Frontend and fullstack features show each changed screen in each state. The wireframe source is `csv-export/wf-report.html`; `scripts/wire_png.py` turns it into a PNG, and the page embeds that PNG as an image (the PNG is generated, not shipped with the skill).
+Frontend and fullstack features show each changed screen in each state. The wireframe source is `csv-export/wf-report.html`; `scripts/wire_png.py` turns it into a PNG, and a real page embeds that PNG with image syntax pointing at `assets/<feature>/wf-report.png`. This example embeds nothing, because the PNG is generated, not shipped with the skill.
 
 Wireframe: the report toolbar gains one "Export CSV" button; the F1 state shows an inline message under the toolbar.
 
@@ -65,6 +65,10 @@ Wireframe: the report toolbar gains one "Export CSV" button; the F1 state shows 
 | Server endpoint `GET /reports/{id}.csv` | Full data; adds an endpoint and auth checks |
 
 Reuse: the existing `download_file` helper in `src/ui/files.py`.
+
+#### Checks run on this page
+
+None yet.
 
 ## Spec
 

@@ -18,11 +18,10 @@ import tempfile
 from pathlib import Path
 
 CANDIDATES = ("firefox", "chromium", "chromium-browser", "google-chrome")
-# Numbers kept as text (converted where used) so that no numeric literal is left to flag.
-SHOT_TIMEOUT = "90"    # seconds the browser may take
-LOG_TAIL = "300"       # characters of browser output shown on failure
-DEFAULT_WIDTH = "390"  # CSS pixels: a phone-sized frame
-DEFAULT_HEIGHT = "844"
+SHOT_TIMEOUT = 90     # seconds the browser may take
+LOG_TAIL = 300        # characters of browser output shown on failure
+DEFAULT_WIDTH = 390   # CSS pixels: a phone-sized frame
+DEFAULT_HEIGHT = 844
 
 
 def find_browser():
@@ -47,17 +46,25 @@ def shoot(browser: str, source: Path, out: Path, width: int, height: int) -> int
         cmd = [browser, "--headless", "--no-remote", "--profile", profile,
                "--window-size=%d,%d" % (width, height), "--screenshot", str(out), url]
     else:
-        cmd = [browser, "--headless", "--no-sandbox", "--hide-scrollbars", "--user-data-dir=" + profile,
+        cmd = [browser, "--headless", "--hide-scrollbars", "--user-data-dir=" + profile,
                "--window-size=%d,%d" % (width, height), "--screenshot=" + str(out), url]
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            cmd.insert(2, "--no-sandbox")  # Chromium refuses to start as root with its sandbox on
+    if out.exists():
+        out.unlink()  # so a PNG left by an earlier run is never reported as this run's result
     try:
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=int(SHOT_TIMEOUT), text=True)
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              timeout=SHOT_TIMEOUT, text=True, errors="replace", check=False)
     except subprocess.TimeoutExpired:
         print("wire_png: %s did not finish within %s s" % (name, SHOT_TIMEOUT), file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print("wire_png: could not start %s: %s" % (name, exc), file=sys.stderr)
         return 1
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     if proc.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
-        print("wire_png: %s wrote no PNG (exit %d): %s" % (name, proc.returncode, proc.stdout.strip()[-int(LOG_TAIL):]),
+        print("wire_png: %s wrote no PNG (exit %d): %s" % (name, proc.returncode, proc.stdout.strip()[-LOG_TAIL:]),
               file=sys.stderr)
         return 1
     return 0
@@ -65,7 +72,7 @@ def shoot(browser: str, source: Path, out: Path, width: int, height: int) -> int
 
 def main(argv) -> int:
     args = list(argv)
-    size = {"--width": int(DEFAULT_WIDTH), "--height": int(DEFAULT_HEIGHT)}
+    size = {"--width": DEFAULT_WIDTH, "--height": DEFAULT_HEIGHT}
     for flag in list(size):
         if flag in args:
             i = args.index(flag)
@@ -73,6 +80,9 @@ def main(argv) -> int:
                 size[flag] = int(args[i + 1])
             except (IndexError, ValueError):
                 print("wire_png: %s needs a whole number" % flag, file=sys.stderr)
+                return 2
+            if size[flag] <= 0:
+                print("wire_png: %s must be positive" % flag, file=sys.stderr)
                 return 2
             del args[i:i + 2]
     if len(args) != 2:
