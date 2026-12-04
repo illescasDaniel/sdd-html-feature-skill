@@ -1,6 +1,6 @@
 ---
 name: sdd-html-feature-beta-md
-description: 'Experimental. Visual Spec-Driven Development with one Markdown page per feature, rendered inline. Use when the project asks for the Markdown variant of the SDD workflow. Not for tiny fixes.'
+description: 'Visual Spec-Driven Development with one Markdown page per feature, sdd/<feature>.md, as the source of truth: plain text that you and agents can read and edit, rendered inline in chat with diagrams and wireframes at each approval gate. Use when the project asks for the Markdown variant of the SDD workflow, or adopts it, for a feature that adds or changes a screen, API, data model, job or service. Not for tiny fixes.'
 license: MIT
 permissions: [shell, file_read, file_write, env]
 version: "0.2.0"
@@ -14,7 +14,7 @@ metadata:
 
 ## Purpose
 
-Make decisions reviewable before committing them to code. One Markdown page per feature, `sdd/<feature>.md`, is the single source of truth: tabs **Design, Spec, Architecture, Build, Verify, Approvals**, all present from the start and never removed (a phase that does not apply is `n/a` with the reason). Three separate approvals happen in chat. Nothing on the page, such as a checkbox, an expanded section or a status line, counts as approval. Diagrams are inline SVG; wireframes are PNG files under `sdd/assets/<feature>/`. `scripts/md_view.py` renders a tab for chat.
+Make decisions reviewable before committing them to code. One Markdown page per feature, `sdd/<feature>.md`, is the single source of truth: tabs **Design, Spec, Architecture, Build, Verify, Approvals**, all present from the start and never removed (a phase that does not apply is `n/a` with the reason). Three separate approvals happen in chat. Nothing on the page, such as a checkbox, an expanded section or a status line, counts as approval. Diagrams are inline SVG; wireframes are PNG files under `sdd/assets/<feature>/`. `scripts/md_view.py` renders a tab for chat. The page is the source of truth because Markdown is easier to read, diff and edit than HTML; the rendered view gives that same content a visual form in chat.
 
 This skill is a self-contained fork of `sdd-html-feature-beta` for the Markdown page. Its agents and references live in this folder and replace the HTML variant's. 
 
