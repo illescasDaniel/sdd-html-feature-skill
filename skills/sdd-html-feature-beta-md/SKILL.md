@@ -1,6 +1,6 @@
 ---
 name: sdd-html-feature-beta-md
-description: 'Build features through explicit design, spec and architecture approval gates, then tests, implementation, QA and an independent grade, all recorded in one Markdown page per feature in the sdd folder, with diagrams and wireframes shown inline in chat. Use for a new or changed screen, API, CLI flow, library, data model, job or service when visual Spec-Driven Development is requested or adopted by the project. Not for bug fixes, typos or other small changes that add no behavior.'
+description: 'Visual Spec-Driven Development with approval gates for design, spec and architecture, then build, QA and grading, in one Markdown page per feature. Use for new or changed screens, APIs, data models or jobs when adopted. Not for tiny fixes.'
 license: MIT
 permissions: [shell, file_read, file_write, env]
 version: "0.2.0"
