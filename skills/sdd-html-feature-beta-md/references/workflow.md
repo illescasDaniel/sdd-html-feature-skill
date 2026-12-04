@@ -2,6 +2,8 @@
 
 The phase rules for the Markdown page. `SKILL.md` lists the gates; this file holds the rules for each one. Companion files in this folder: `references/reviewer-context.md`, `references/finding-resolution.md`, `references/markdown-page.md` and the agents in `agents/`.
 
+"Render the tab" below means the host's renderer call (Rendering in chat in `SKILL.md`), made in the same turn as the gate; a generated file alone is not a render. **Host rule:** a host with an HTML renderer (Claude desktop, T3 Code, Codex) always gets the HTML view, never Markdown. Check ToolSearch and the host instructions before deciding a host has none, call the renderer, and use `--format md` only on a host with no HTML renderer at all or after the renderer returned an error that you quote in chat.
+
 ## 0. Design → design approval
 
 Add the Design tab. It contains:

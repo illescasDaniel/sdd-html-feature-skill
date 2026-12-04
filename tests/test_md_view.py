@@ -4,6 +4,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -179,9 +180,23 @@ class CliTests(unittest.TestCase):
         self.assertIn('<details class="report">', out)
         self.assertIn('chip wait', out)
 
-    def test_md_format_is_glance_only(self):
-        rc, out, _ = run_cli([str(self.page), 'design', '--format', 'md'])
+    def test_over_limit_html_is_glance_only_with_a_warning(self):
+        text = self.page.read_text(encoding='utf-8')
+        self.assertIn('### Detailed report', text)
+        self.page.write_text(text.replace('### Detailed report', '### Detailed report\n\n' + 'word ' * 4000 + '\n', 1),
+                             encoding='utf-8')
+        rc, out, err = run_cli([str(self.page), 'design'])
         self.assertEqual(rc, 0)
+        self.assertIn('<section class="glance">', out)
+        self.assertNotIn('<details class="report">', out)
+        self.assertLessEqual(len(out.encode('utf-8')), 12000)
+        self.assertIn('emitted the glance only', err)
+
+    def test_md_format_is_glance_only(self):
+        rc, out, err = run_cli([str(self.page), 'design', '--format', 'md'])
+        self.assertEqual(rc, 0)
+        self.assertIn('only for a host with no HTML renderer at all', err)
+        self.assertNotIn('only for a host', out)
         self.assertIn('**Design tab: awaiting approval**', out)
         self.assertNotIn('<details', out)
         self.assertIn('**Gate:** Reply **design approved**', out)
@@ -189,10 +204,12 @@ class CliTests(unittest.TestCase):
 
     def test_out_writes_a_file(self):
         target = self.tmp / 'out.html'
-        rc, out, _ = run_cli([str(self.page), 'design', '--out', str(target)])
+        rc, out, err = run_cli([str(self.page), 'design', '--out', str(target)])
         self.assertEqual(rc, 0)
         self.assertTrue(target.is_file())
         self.assertEqual(out.strip(), str(target.resolve()))
+        self.assertIn('mcp__visualize__show_widget', err)
+        self.assertIn('writing the file is not rendering', err)
 
     def test_usage_and_tab_errors(self):
         self.assertEqual(run_cli([])[0], 2)
@@ -227,6 +244,35 @@ class WireframeTests(unittest.TestCase):
             rc = wire.main([str(TEMPLATE_ASSETS / 'csv-export' / 'wf-report.html'), str(out), '--width', '400', '--height', '300'])
         self.assertEqual(rc, 0)
         self.assertEqual(out.read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
+
+
+class HostRuleTests(unittest.TestCase):
+    """A host with an HTML renderer must get the HTML view; the rule must survive any rewording."""
+    RULE = ('a host with an HTML renderer (Claude desktop, T3 Code, Codex) always gets the HTML view, never Markdown. '
+            'Check ToolSearch and the host instructions before deciding a host has none, call the renderer, and use '
+            '`--format md` only on a host with no HTML renderer at all or after the renderer returned an error that '
+            'you quote in chat.')
+
+    @staticmethod
+    def flat(path):
+        return re.sub(r'\s+', ' ', path.read_text(encoding='utf-8'))
+
+    def test_rule_is_in_every_doc_that_covers_rendering(self):
+        for rel in ('SKILL.md', 'references/workflow.md', 'references/markdown-page.md'):
+            with self.subTest(doc=rel):
+                self.assertIn(self.RULE, self.flat(SKILL / rel))
+
+    def test_gate_ends_with_a_render_call(self):
+        text = self.flat(SKILL / 'SKILL.md')
+        self.assertIn('Writing the `--out` file is not rendering', text)
+        self.assertIn('a gate that ends with only a generated file and no render call', text)
+        for renderer in ('mcp__visualize__show_widget', 'html_render', 'visualize{"path":"ABSOLUTE_PATH"}'):
+            self.assertIn(renderer, text)
+
+    def test_markdown_is_never_called_a_fallback(self):
+        for path in [*SKILL.rglob('*.md'), *SKILL.rglob('*.py'), ROOT / 'README.md', ROOT / 'docs' / 'guide.md']:
+            with self.subTest(path=path.name):
+                self.assertNotIn('markdown fallback', self.flat(path).lower())
 
 
 if __name__ == '__main__':

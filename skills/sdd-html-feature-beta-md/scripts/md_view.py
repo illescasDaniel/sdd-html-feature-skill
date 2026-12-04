@@ -5,11 +5,13 @@
   md_view.py --check PAGE.md
 
 TAB: design, spec, arch, build, verify, appr (aliases: architecture, approvals).
-html (default): a self-contained fragment for an HTML renderer (Claude desktop show_widget, T3 html_render):
+html (default): a self-contained fragment for an HTML renderer (Claude desktop show_widget, T3 html_render, Codex visualize):
   a header with the tab's status, its "At a glance" open, the detailed report in one <details>, a source line.
   Local images (PNG, JPG, GIF, WEBP, SVG) are embedded inline, so the fragment works without the page's folder.
-md: the tab's "At a glance" as Markdown, for hosts without an HTML renderer. Raw HTML blocks (diagrams) become a placeholder.
---out FILE (html only): write the fragment to FILE and print its absolute path.
+md: the tab's "At a glance" as Markdown, only for a host with no HTML renderer at all (never Claude desktop, T3 Code or
+  Codex, unless their renderer returned an error). Raw HTML blocks (diagrams) become a placeholder.
+--out FILE (html only): write the fragment to FILE and print its absolute path. Writing the file is not rendering: pass
+  it to the host's renderer.
 
 Subset of Markdown understood: ATX headings, paragraphs, - and 1. lists (nested by indent), GFM pipe tables,
 fenced code, > quotes, --- rules, **bold**, *italic*, `code`, [links](url), ![images](path), and raw HTML blocks
@@ -36,6 +38,14 @@ TABS = {"design": "design", "spec": "spec", "arch": "arch", "architecture": "arc
         "verify": "verify", "appr": "appr", "approvals": "appr"}
 
 REQUIRED_TABS = ("design", "spec", "arch", "build", "verify", "appr")
+
+HTML_LIMIT = 12000  # bytes; the html fragment is copied into a chat widget byte for byte, so keep it this small
+
+# stderr notes for the agent, not the chat: the gate is shown only by the host's renderer call
+NEXT_NOTE = ("md_view: next: pass this file to the host's HTML renderer now (Claude desktop: mcp__visualize__show_widget; "
+             "T3 Code: html_render; Codex: visualize{\"path\":...}); writing the file is not rendering.")
+MD_NOTE = ("md_view: note: Markdown is only for a host with no HTML renderer at all; in Claude desktop, T3 Code or Codex "
+           "render the html view unless the renderer returned an error you quoted.")
 
 FEATURE_STATUS = ("in-progress", "paused", "done", "dropped", "superseded")
 
@@ -276,13 +286,25 @@ def main(argv) -> int:
     try:
         if fmt == "md":
             emit(markdown_view(title, str(page), tab_id, tab))
+            print(MD_NOTE, file=sys.stderr)
             return 0
         fragment = html_fragment(title, str(page), tab_id, tab, page.resolve().parent)
+        if len(fragment.encode("utf-8")) > HTML_LIMIT:
+            # A chat widget must be copied byte for byte; over the limit the full fragment (detailed report,
+            # embedded images) is too large to copy reliably. Send the glance only and say what was left out.
+            fragment = html_fragment(title, str(page), tab_id, tab, page.resolve().parent, glance_only=True)
+            size = len(fragment.encode("utf-8"))
+            print("md_view: full html is over %d bytes; emitted the glance only (%d bytes). Left out: the Detailed "
+                  "report and embedded images. Open %s for the full page." % (HTML_LIMIT, size, page), file=sys.stderr)
+            if size > HTML_LIMIT:
+                return fail("even the glance-only html is %d bytes (> %d); shorten the At a glance section"
+                            % (size, HTML_LIMIT))
     except ValueError as exc:
         return fail(str(exc))
     if out_file:
         Path(out_file).write_text(fragment, encoding="utf-8")
         print(Path(out_file).resolve())
+        print(NEXT_NOTE, file=sys.stderr)
         return 0
     emit(fragment)
     return 0

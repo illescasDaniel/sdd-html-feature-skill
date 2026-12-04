@@ -2,6 +2,8 @@
 
 The lint is `python3 <skill-dir>/scripts/md_view.py --check sdd/<feature>.md`. Exit 1 means errors; warnings are advisory.
 
+The page is Markdown; the chat view is not. **Host rule:** a host with an HTML renderer (Claude desktop, T3 Code, Codex) always gets the HTML view, never Markdown. Check ToolSearch and the host instructions before deciding a host has none, call the renderer, and use `--format md` only on a host with no HTML renderer at all or after the renderer returned an error that you quote in chat.
+
 ## Errors the lint reports
 
 - Frontmatter missing `sdd-id` (SDD-n), `sdd-summary`, `sdd-status` (in-progress, paused, done, dropped, superseded) or `sdd-updated` (YYYY-MM-DD).

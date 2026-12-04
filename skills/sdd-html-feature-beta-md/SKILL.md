@@ -58,16 +58,24 @@ Run the lint before every stop, then render the tab:
 
 ```bash
 python3 <skill-dir>/scripts/md_view.py --check sdd/<feature>.md
-python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md design --out /tmp/sdd-<feature>-design.html   # HTML fragment
-python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md design --format md                             # Markdown fallback
+python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md design --out /tmp/sdd-<feature>-design.html   # HTML fragment (the chat view)
+python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md design --format md                             # Markdown, only on a host with no HTML renderer at all
 ```
 
+The HTML fragment is capped at 12 KB. Over the cap, the script emits the glance only (no Detailed report, no embedded images) and warns on stderr; the warning is part of the gate output and names what was left out.
+
 - **Render points:** the three gates (design, spec, architecture), the handoff (Verify), any unplanned stop (render the tab that owns it), and a direct request to show a tab.
-- **End-of-stop checklist:** (1) update the tab and its content; (2) set the tab's status line; (3) put every check you ran and every limitation in "Checks run on this page"; (4) run `md_view.py --check` until it reports no errors; (5) render the tab and stop. On approval, replace that gate's `**Gate:**` text with "<Gate> approved <date> (see Approvals)." and fill the Approvals tab.
-- **Claude desktop app:** call `mcp__visualize__read_me` once, then pass the `--out` file's full contents to `mcp__visualize__show_widget` as `widget_code`, byte for byte. Use a short snake_case `title`.
-- **Hosts without an HTML renderer:** print the `--format md` output unedited.
+- **Host rule:** a host with an HTML renderer (Claude desktop, T3 Code, Codex) always gets the HTML view, never Markdown. Check ToolSearch and the host instructions before deciding a host has none, call the renderer, and use `--format md` only on a host with no HTML renderer at all or after the renderer returned an error that you quote in chat.
+- **Rendering means the host's renderer call.** Writing the `--out` file is not rendering. Every gate (design, spec, architecture) and the handoff ends with a visible render call in that turn: `show_widget`, `html_render` or the `visualize` reference below. Only on a host with no HTML renderer at all is it the printed `--format md` output.
+- **End-of-stop checklist:** (1) update the tab and its content; (2) set the tab's status line; (3) put every check you ran and every limitation in "Checks run on this page"; (4) run `md_view.py --check` until it reports no errors; (5) run `md_view.py ... --out`, pass the file to the host's renderer as below, and stop. On approval, replace that gate's `**Gate:**` text with "<Gate> approved <date> (see Approvals)." and fill the Approvals tab.
+- **Claude desktop app (Code tab):** load `mcp__visualize__read_me` and `mcp__visualize__show_widget` through ToolSearch if they are deferred, call `read_me` once, then call `show_widget` with the `--out` file's full contents as `widget_code`, byte for byte, and a short snake_case `title`.
+- **T3 Code:** find `html_render` (and `html_preview`) through ToolSearch or the tool listing if deferred. Call `html_render` with `path` set to the `--out` file; if it says only full-access threads may pass a path, `Read` the file and pass its contents byte for byte as `html`. Pass `height` (80 to 2000; about 900 without `html_preview`) and a short snake_case `title`.
+- **Codex desktop with the `visualize` content reference:** write `--out` to a `.html` file in the thread-scoped visualization directory listed in writable roots (not `/tmp`), and put `visualize{"path":"ABSOLUTE_PATH"}` on its own line in the reply, with the real absolute path. The reference is the renderer; it is not a tool.
+- **Other hosts with an HTML chat renderer:** pass the `--out` file's contents to it byte for byte.
+- **Hosts with no HTML renderer at all:** print the `--format md` output unedited. A renderer tool that is deferred or not yet loaded is not that case.
+- `md_view.py --out` prints a `md_view: next:` reminder on stderr; it is for you, not the chat. Relay only the glance-only warning.
 - Deliver the output as is. Do not paraphrase the gate line, and do not substitute your own summary or hand-written cards.
-- **Anti-patterns:** content that exists only in chat (put it in the page first, then render); writing your own overall verdict (the grader's and QA's lines are pasted verbatim); removing or skipping a tab. Progress messages, tool errors and blockers are not reports. A question whose answer changes design or spec goes into the page first and is re-rendered.
+- **Anti-patterns:** content that exists only in chat (put it in the page first, then render); writing your own overall verdict (the grader's and QA's lines are pasted verbatim); removing or skipping a tab; a gate that ends with only a generated file and no render call; Markdown (`--format md`) on a host that has an HTML renderer, unless the renderer returned an error you quoted. Progress messages, tool errors and blockers are not reports. A question whose answer changes design or spec goes into the page first and is re-rendered.
 
 ## Workflow and gates
 
@@ -97,7 +105,7 @@ The lint and render commands are under Rendering in chat above. The worked examp
 
 - `image ... not found next to the page`: image paths are relative to the page's own folder, so write `assets/<feature>/<name>.png` for a page at `sdd/<feature>.md`.
 - `no browser found`: install one of the browsers under Requirements, or set `SDD_BROWSER` to one of those names.
-- `Visual: open the page in an HTML viewer`: the Markdown view replaces raw HTML diagrams with this placeholder; render the HTML view to see them.
+- `Visual: open the page in an HTML viewer`: the Markdown view replaces raw HTML diagrams with this placeholder; render the HTML view to see them. Seeing it in Claude desktop, T3 Code or Codex means the renderer call was skipped.
 
 ## Limitations
 

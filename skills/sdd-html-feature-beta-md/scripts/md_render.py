@@ -247,11 +247,11 @@ def embed_assets(fragment: str, base: Path) -> str:
 
 CSS_FILE = Path(__file__).with_name("md_render.css")  # the look of the chat view; edit it there
 
-def html_fragment(title: str, page: str, tab_id: str, tab: dict, base: Path) -> str:
+def html_fragment(title: str, page: str, tab_id: str, tab: dict, base: Path, glance_only: bool = False) -> str:
     status = (tab["status"] or "unknown").lower()
     cls = STATUS_CLASS.get(status, "wait")
     glance = md_to_html(tab["glance"] or [])
-    report = md_to_html(tab["report"] or []) if tab["report"] else ""
+    report = md_to_html(tab["report"] or []) if tab["report"] and not glance_only else ""
     detail = '<details class="report"><summary>Detailed report</summary>%s</details>' % report if report.strip() else ""
     body = ('<header class="tabhead"><span class="crumb">%s</span><span class="tabname">%s</span>'
             '<span class="chip %s">%s</span></header>\n<section class="glance">%s</section>\n%s\n'
