@@ -1,6 +1,6 @@
 ---
 name: sdd-html-feature-beta-md
-description: 'Visual Spec-Driven Development with one Markdown page per feature, sdd/<feature>.md, as the source of truth: plain text that you and agents can read and edit, rendered inline in chat with diagrams and wireframes at each approval gate. Use when the project asks for the Markdown variant of the SDD workflow, or adopts it, for a feature that adds or changes a screen, API, data model, job or service. Not for tiny fixes.'
+description: 'Visual Spec-Driven Development with one Markdown page per feature in the sdd folder, as the source of truth: plain text that you and agents can read and edit, rendered inline in chat with diagrams and wireframes at each approval gate. Use when the project asks for the Markdown variant of the SDD workflow, or adopts it, for a feature that adds or changes a screen, API, data model, job or service. Not for tiny fixes.'
 license: MIT
 permissions: [shell, file_read, file_write, env]
 version: "0.2.0"
