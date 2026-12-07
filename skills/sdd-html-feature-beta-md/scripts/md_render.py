@@ -18,7 +18,12 @@ STATUS_CLASS = {"approved": "ok", "done": "ok", "pass": "ok", "awaiting approval
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
         ".webp": "image/webp", ".svg": "image/svg+xml"}
 
-FENCE = re.compile(r"^\s*(?P<fence>```|~~~)")
+FENCE = re.compile(r"^\s*(?P<fence>```|~~~)(?P<info>.*)$")
+
+MERMAID_TYPES = ("sequenceDiagram", "flowchart", "graph", "classDiagram", "stateDiagram", "stateDiagram-v2",
+                 "erDiagram", "journey", "gantt", "pie", "mindmap", "timeline", "gitGraph", "C4Context",
+                 "C4Container", "C4Component", "C4Dynamic", "C4Deployment", "quadrantChart", "requirementDiagram",
+                 "sankey-beta", "xychart-beta", "block-beta", "architecture-beta", "packet-beta", "kanban")
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 MIN_HEADING = "###"  # headings inside a tab start at h3; h1 and h2 belong to the page
@@ -141,6 +146,39 @@ def parse_list(lines, i, indent):
     tag = "ol" if ordered else "ul"
     return "<%s>%s</%s>" % (tag, "".join(items), tag), i
 
+def mermaid_blocks(lines):
+    """Every ```mermaid fence in order: (line number of the opening fence, 1-based; source text)."""
+    blocks, fence, start, body = [], None, 0, []
+    for i, line in enumerate(lines):
+        m = FENCE.match(line)
+        if fence is None and m:
+            fence, start, body = m.group("fence"), i + 1, []
+            is_mermaid = m.group("info").strip().lower() == "mermaid"
+            if not is_mermaid:
+                body = None
+        elif fence is not None and line.strip().startswith(fence):
+            if body is not None:
+                blocks.append((start, "\n".join(body)))
+            fence = None
+        elif fence is not None and body is not None:
+            body.append(line)
+    return blocks
+
+def mermaid_type(source: str):
+    """The diagram keyword that opens a Mermaid source, skipping blanks, %% comments and a --- config block; else None."""
+    lines = iter(source.split("\n"))
+    for line in lines:
+        s = line.strip()
+        if not s or s.startswith("%%"):
+            continue
+        if s == "---":  # YAML config block: skip to its closing line
+            if not any(l.strip() == "---" for l in lines):
+                return None
+            continue
+        word = re.split(r"[\s;]", s, maxsplit=1)[0]
+        return word if word in MERMAID_TYPES else None
+    return None
+
 def md_to_html(lines) -> str:
     out, i, n = [], 0, len(lines)
     while i < n:
@@ -157,7 +195,11 @@ def md_to_html(lines) -> str:
                 body.append(lines[i])
                 i += 1
             i += 1
-            out.append("<pre><code>%s</code></pre>" % htmllib.escape("\n".join(body)))
+            code = "<pre><code>%s</code></pre>" % htmllib.escape("\n".join(body))
+            if _first_match(FENCE, line).group("info").strip().lower() == "mermaid":
+                code = ('<figure class="mermaid-src"><figcaption>Diagram (Mermaid source, drawn in the page on GitHub '
+                        'and in IDE previews)</figcaption>%s</figure>' % code)
+            out.append(code)
             continue
         m = HEADING.match(s)
         if m:
@@ -259,6 +301,46 @@ def html_fragment(title: str, page: str, tab_id: str, tab: dict, base: Path, gla
         htmllib.escape(title), TAB_NAMES[tab_id], cls, htmllib.escape(status), glance, detail,
         htmllib.escape(page), tab_id)
     return embed_assets("<style>%s</style>\n<div class=\"sdd\">\n%s\n</div>\n" % (CSS_FILE.read_text(encoding="utf-8"), body), base)
+
+PROPOSAL_TABS = ("design", "spec", "arch")  # the three tabs a single approval covers
+
+def split_gate(glance):
+    """(glance lines without the **Gate:** line, the gate line or None)."""
+    kept = [l for l in glance if not l.startswith("**Gate:**")]
+    gates = [l for l in glance if l.startswith("**Gate:**")]
+    return kept, (gates[0] if gates else None)
+
+def proposal_fragment(title: str, page: str, tabs: dict, base: Path) -> str:
+    """One chat view of the whole proposal: the Design, Spec and Architecture glances, then Design's single gate."""
+    sections, gate = [], None
+    for tid in PROPOSAL_TABS:
+        tab = tabs[tid]
+        glance, found = split_gate(tab["glance"] or [])
+        if tid == "design":
+            gate = found
+        status = (tab["status"] or "unknown").lower()
+        sections.append('<header class="tabhead"><span class="tabname">%s</span><span class="chip %s">%s</span></header>\n'
+                        '<section class="glance">%s</section>' % (
+                            TAB_NAMES[tid], STATUS_CLASS.get(status, "wait"), htmllib.escape(status), md_to_html(glance)))
+    tail = md_to_html([gate]) if gate else ""
+    body = ('<header class="tabhead"><span class="crumb">%s</span><span class="tabname">Proposal: design, spec and '
+            'architecture</span></header>\n%s\n%s\n<p class="src">Source: <code>%s#design</code>, <code>#spec</code>, '
+            '<code>#arch</code></p>') % (htmllib.escape(title), "\n".join(sections), tail, htmllib.escape(page))
+    return embed_assets("<style>%s</style>\n<div class=\"sdd\">\n%s\n</div>\n" % (CSS_FILE.read_text(encoding="utf-8"), body), base)
+
+def proposal_markdown(title: str, page: str, tabs: dict) -> str:
+    parts, gate = ["**Proposal: design, spec and architecture** (%s)" % title], None
+    for tid in PROPOSAL_TABS:
+        tab = tabs[tid]
+        glance, found = split_gate(tab["glance"] or [])
+        if tid == "design":
+            gate = found
+        parts.append("## %s (%s)\n\n%s" % (TAB_NAMES[tid], tab["status"] or "unknown",
+                                           "\n".join(strip_raw_html(glance)).strip()))
+    if gate:
+        parts.append(gate)
+    parts.append("Detailed reports: %s" % page)
+    return "\n\n".join(parts) + "\n"
 
 def markdown_view(title: str, page: str, tab_id: str, tab: dict) -> str:
     status = tab["status"] or "unknown"

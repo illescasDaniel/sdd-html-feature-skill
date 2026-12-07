@@ -20,3 +20,5 @@ details.report{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
 .dg .ex{fill:color-mix(in srgb,var(--blue) 14%,transparent);stroke:var(--blue)}.dg .chg{fill:color-mix(in srgb,var(--amb) 20%,transparent);stroke:var(--amb)}
 .dg .new{fill:color-mix(in srgb,var(--grn) 16%,transparent);stroke:var(--grn);stroke-width:2}.dg .def{fill:color-mix(in srgb,var(--vio) 12%,transparent);stroke:var(--vio);stroke-width:2;stroke-dasharray:5 3}
 .dg .fr{fill:color-mix(in srgb,var(--fail) 7%,transparent);stroke:var(--fail);stroke-width:1.5;stroke-dasharray:6 3}.dg .ln{stroke:currentColor;stroke-width:1.5;fill:none}.dg .ar{fill:currentColor}
+
+figure.mermaid-src{margin:8px 0}figure.mermaid-src figcaption{font-size:11px;opacity:.7}

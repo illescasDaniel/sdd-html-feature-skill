@@ -4,7 +4,8 @@
   md_view.py PAGE.md TAB [--format html|md] [--out FILE]
   md_view.py --check PAGE.md
 
-TAB: design, spec, arch, build, verify, appr (aliases: architecture, approvals).
+TAB: design, spec, arch, build, verify, appr (aliases: architecture, approvals), or proposal: the Design, Spec and
+  Architecture glances in one view, ending with Design's single approval gate (the chat view of the one approval).
 html (default): a self-contained fragment for an HTML renderer (Claude desktop show_widget, T3 html_render, Codex visualize):
   a header with the tab's status, its "At a glance" open, the detailed report in one <details>, a source line.
   Local images (PNG, JPG, GIF, WEBP, SVG) are embedded inline, so the fragment works without the page's folder.
@@ -14,7 +15,7 @@ md: the tab's "At a glance" as Markdown, only for a host with no HTML renderer a
   it to the host's renderer.
 
 Subset of Markdown understood: ATX headings, paragraphs, - and 1. lists (nested by indent), GFM pipe tables,
-fenced code, > quotes, --- rules, **bold**, *italic*, `code`, [links](url), ![images](path), and raw HTML blocks
+fenced code (a ```mermaid fence is shown as labelled Mermaid source), > quotes, --- rules, **bold**, *italic*, `code`, [links](url), ![images](path), and raw HTML blocks
 (a line starting with <, up to the next blank line) passed through unchanged. Inline <span>, <br>, <kbd>, <sub>,
 <sup>, <mark>, <small>, <b>, <i>, <u>, <em>, <strong> and <code> tags are allowed in text. No scripts, no remote assets.
 
@@ -28,14 +29,21 @@ from pathlib import Path
 
 from md_render import (  # noqa: E402  (the renderer sits beside this file)
     FENCE,
+    PROPOSAL_TABS,
     STATUS_CLASS,
     TAB_NAMES,
     html_fragment,
     markdown_view,
+    mermaid_blocks,
+    mermaid_type,
+    proposal_fragment,
+    proposal_markdown,
 )
 
 TABS = {"design": "design", "spec": "spec", "arch": "arch", "architecture": "arch", "build": "build",
         "verify": "verify", "appr": "appr", "approvals": "appr"}
+
+VIEWS = tuple(TABS) + ("proposal",)
 
 REQUIRED_TABS = ("design", "spec", "arch", "build", "verify", "appr")
 
@@ -59,6 +67,14 @@ REMOTE_MD_IMG = re.compile(r"!\[[^\]]*\]\(\s*(https?:)?//", re.I)
 LOCAL_REFS = (re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)"), re.compile(r'\ssrc="([^"]*)"'))
 
 ID_ATTR = re.compile(r'\sid="([^"]+)"')
+
+FAILURE_ID = re.compile(r"\bF\d+\b")
+
+SCENARIO_ID = re.compile(r"\bS\d+\b")
+
+DESIGN_LINE = re.compile(r"^\*\*(Design file|UI design):\*\*", re.M)
+
+NO_QUESTIONS = re.compile(r"^\W*(none|no open questions)\b", re.I)
 
 def emit(text: str) -> None:
     buffer = getattr(sys.stdout, "buffer", None)  # a real terminal or pipe; StringIO in tests has no buffer
@@ -150,6 +166,62 @@ def split_tab(lines):
     return {"status": status, "glance": glance, "report": report, "before": before,
             "order_ok": not (g is not None and r is not None and r < g)}
 
+def check_diagrams(lines, errs):
+    """Cheap structural check of each ```mermaid block; mermaid_check.py parses them for real."""
+    for number, source in mermaid_blocks(lines):
+        if not source.strip():
+            errs.append("mermaid block at line %d is empty" % number)
+        elif mermaid_type(source) is None:
+            errs.append("mermaid block at line %d does not start with a diagram type (for example sequenceDiagram, "
+                        "flowchart TD, stateDiagram-v2, classDiagram, erDiagram)" % number)
+
+def tab_text(seen, tid):
+    return "\n".join(seen[tid]["lines"]) if tid in seen else ""
+
+def open_questions(glance_lines):
+    """Item lines under '#### Open questions' in a glance (empty when none, or when the section says so)."""
+    items, inside = [], False
+    for line in glance_lines:
+        if re.match(r"^#{3,6}\s+open questions\s*$", line.strip(), re.I):
+            inside = True
+        elif inside and (re.match(r"^#{1,6}\s", line.strip()) or line.startswith("**Gate:**")):
+            break
+        elif inside and line.strip() and not NO_QUESTIONS.match(line.strip()):
+            items.append(line.strip())
+    return items
+
+def check_proposal(seen, errs, warns):
+    """The proposal is one approval over Design, Spec and Architecture, so the three must mirror each other."""
+    design = seen.get("design")
+    if design is None:
+        return
+    status = (split_tab(design["lines"])["status"] or "").lower()
+    approved = status == "approved"
+    problems = errs if approved else warns
+    if status.startswith("n/a"):
+        return
+    spec_ids = set(SCENARIO_ID.findall(tab_text(seen, "spec")) + FAILURE_ID.findall(tab_text(seen, "spec")))
+    for fid in sorted(set(FAILURE_ID.findall(tab_text(seen, "design"))), key=lambda x: int(x[1:])):
+        if fid not in spec_ids:
+            problems.append("mirror: failure %s is in Design but not in Spec; every design failure maps to a scenario" % fid)
+    for tid in ("arch", "build", "verify"):
+        for sid in sorted(set(SCENARIO_ID.findall(tab_text(seen, tid))), key=lambda x: int(x[1:])):
+            if sid not in spec_ids:
+                problems.append("mirror: scenario %s is used in %s but not defined in Spec" % (sid, TAB_NAMES[tid]))
+    if approved:
+        glance = split_tab(design["lines"])["glance"] or []
+        for item in open_questions(glance):
+            errs.append("Design is approved but an open question remains: %s" % item[:80])
+        for tid in ("spec", "arch"):
+            other = (split_tab(seen[tid]["lines"])["status"] or "").lower() if tid in seen else ""
+            if other not in ("approved", "n/a", "done", "pass"):
+                errs.append("Design is approved but %s is '%s': the one approval covers Design, Spec and Architecture"
+                            % (TAB_NAMES[tid], other or "missing"))
+        rows = [l for l in tab_text(seen, "appr").split("\n") if l.startswith("|") and "(none yet)" not in l
+                and not re.match(r"^\|\s*:?-{3,}", l) and not l.lower().startswith("| gate")]
+        if not rows:
+            errs.append("Design is approved but the Approvals tab has no row for it")
+
 def check(path: Path, text: str) -> int:
     errs, warns = [], []
     meta, lines = split_frontmatter(text)
@@ -197,20 +269,27 @@ def check(path: Path, text: str) -> int:
             errs.append("%s: no '### Detailed report' section" % label)
         if tab["glance"] is not None:
             gate_lines = [l for l in tab["glance"] if l.startswith("**Gate:**")]
-            if tid != "appr" and len(gate_lines) != 1:
+            if tid in ("design", "verify") and len(gate_lines) != 1:
                 errs.append("%s: the At a glance needs exactly one '**Gate:** ...' line (found %d)" % (label, len(gate_lines)))
+            elif tid not in ("design", "verify", "appr") and len(gate_lines) > 1:
+                errs.append("%s: the At a glance has %d '**Gate:**' lines; only Design (the approval) and Verify (the handoff) "
+                            "carry one, the other tabs at most one" % (label, len(gate_lines)))
             glance_text = "\n".join(tab["glance"])
             report_text = "\n".join(tab["report"] or [])
             if tid == "design" and not (tab["status"] or "").lower().startswith("n/a"):
-                if not re.search(r"<svg|<img|!\[|class=\"hero\"", glance_text):
-                    warns.append("Design: the At a glance has no hero visual (inline SVG or an image); add one, or N/A with a reason")
-                if "wireframe" not in report_text.lower():
-                    warns.append("Design: the detailed report has no Wireframe section (frontend or fullstack: add one; other features: 'Wireframe: N/A' with the reason)")
+                if not re.search(r"```mermaid|<svg|<img|!\[", glance_text):
+                    warns.append("Design: the At a glance has no diagram (a ```mermaid block, an inline SVG or an image); add one, or say why none applies")
+                if not DESIGN_LINE.search(report_text):
+                    warns.append("Design: the detailed report has no '**Design file:**' line (UI features: the design tool file and frames) "
+                                 "or '**UI design:** N/A - reason' line")
             if re.search(r"\bQ\d+\.", report_text) and "questions" not in glance_text:
                 warns.append("%s: open questions (Q1, ...) are in the report but not in the At a glance" % label)
         svgs = len(re.findall(r"<svg\b", "\n".join(t["lines"])))
         if svgs > len(re.findall(r"Text equivalent", "\n".join(t["lines"]), re.I)):
             warns.append("%s: a diagram has no 'Text equivalent' paragraph" % label)
+
+    check_diagrams(lines, errs)
+    check_proposal(seen, errs, warns)
 
     raw = unfenced(lines)
     for m in re.finditer(r"<script\b", raw, re.I):
@@ -248,6 +327,32 @@ def take_option(args, name):
     del args[i:i + 2]
     return value
 
+def render_proposal(page: Path, lines, fmt, out_file) -> int:
+    by_id = {t["id"]: split_tab(t["lines"]) for t in split_tabs(lines) if t["id"] in PROPOSAL_TABS}
+    missing = [TAB_NAMES[t] for t in PROPOSAL_TABS if t not in by_id]
+    if missing:
+        return fail("%s has no '## %s' section" % (page, "', '## ".join(missing)))
+    title = page_title(lines) or page.stem
+    if fmt == "md":
+        emit(proposal_markdown(title, str(page), by_id))
+        print(MD_NOTE, file=sys.stderr)
+        return 0
+    try:
+        fragment = proposal_fragment(title, str(page), by_id, page.resolve().parent)
+    except ValueError as exc:
+        return fail(str(exc))
+    size = len(fragment.encode("utf-8"))
+    if size > HTML_LIMIT:
+        return fail("the proposal view is %d bytes (> %d). Shorten the three At a glance sections, or render the tabs one at "
+                    "a time (design, spec, arch) (Design carries the approval gate)." % (size, HTML_LIMIT))
+    if out_file:
+        Path(out_file).write_text(fragment, encoding="utf-8")
+        print(Path(out_file).resolve())
+        print(NEXT_NOTE, file=sys.stderr)
+        return 0
+    emit(fragment)
+    return 0
+
 def main(argv) -> int:
     args = list(argv)
     try:
@@ -271,13 +376,15 @@ def main(argv) -> int:
         return fail("cannot read %s: %s" % (page, exc.strerror))
     if do_check:
         return check(page, text)
-    tab_id = TABS.get(args[1].lower())
+    tab_id = "proposal" if args[1].lower() == "proposal" else TABS.get(args[1].lower())
     if tab_id is None:
-        return fail("unknown tab %s (use one of: %s)" % (args[1], ", ".join(REQUIRED_TABS)))
+        return fail("unknown tab %s (use one of: %s, proposal)" % (args[1], ", ".join(REQUIRED_TABS)))
     try:
         _, lines = split_frontmatter(text)
     except ValueError as exc:
         return fail(str(exc))
+    if tab_id == "proposal":
+        return render_proposal(page, lines, fmt, out_file)
     found =[t for t in split_tabs(lines) if t["id"] == tab_id]
     if not found:
         return fail("%s has no '## %s' section" % (page, TAB_NAMES[tab_id]))

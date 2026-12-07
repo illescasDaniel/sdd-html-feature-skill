@@ -1,117 +1,117 @@
 ---
 name: sdd-html-feature-beta-md
-description: 'Visual Spec-Driven Development with approval gates for design, spec and architecture, then build, QA and grading, in one Markdown page per feature. Use for new or changed screens, APIs, data models or jobs when adopted. Not for tiny fixes.'
+description: 'Spec-Driven Development with a single approval: a full design (UI in a Figma-like tool, Mermaid diagrams for systems) mirrored by a complete spec and architecture. After approval the agent builds test-first, then two fresh reviewers check it. Use for new or changed screens, APIs, data models or jobs when adopted. Not for tiny fixes.'
 license: MIT
 permissions: [shell, file_read, file_write, env]
-version: "0.2.0"
+version: "0.3.0"
 metadata:
   author: Daniel Illescas Romero <illescas.daniel@protonmail.com>
-  version: "0.2.0"
-  tags: [spec-driven-development, markdown, design-review, approval-gates, experiment]
+  version: "0.3.0"
+  tags: [spec-driven-development, markdown, design-review, single-approval, experiment]
 ---
 
-# Markdown SDD (experiment)
+# Single-approval SDD (experiment)
 
 ## Purpose
 
-Make decisions reviewable before committing them to code. One Markdown page per feature, `sdd/<feature>.md`, is the single source of truth: tabs **Design, Spec, Architecture, Build, Verify, Approvals**, all present from the start and never removed (a phase that does not apply is `n/a` with the reason). Three separate approvals happen in chat. Nothing on the page, such as a checkbox, an expanded section or a status line, counts as approval. Diagrams are inline SVG; wireframes are PNG files under `sdd/assets/<feature>/`. `scripts/md_view.py` renders a tab for chat. The page is the source of truth because Markdown is easier to read, diff and edit than HTML; the rendered view gives that same content a visual form in chat.
+Put every decision the user has to make into one approval, then run the rest without them. The user approves one **proposal**: the full design, the full spec and the architecture, which always say the same thing. After that the agent builds test-first and two fresh reviewers check the result against the approved spec. Because nobody is watching the build, the proposal is where the effort goes: the design must be exactly the result the user expects, and the spec must be complete enough that every later check has something to compare against.
 
-Its agents and references live in this folder. 
+One Markdown page per feature, `sdd/<feature>.md`, is the source of truth, with tabs **Design, Spec, Architecture, Build, Verify, Approvals**, all present from the start (a tab that does not apply is `n/a` with the reason). Design, Spec and Architecture form the proposal. Approval happens in chat; nothing on the page, such as a checkbox or a status line, counts as approval.
 
 ## Instructions
 
-1. Copy `assets/feature.md` to `sdd/<feature>.md`, replace the example content and keep all six tabs. For a frontend or fullstack feature, write its wireframes under `sdd/assets/<feature>/` (see `assets/csv-export/wf-report.html` for the format) and make their PNGs as described under Diagrams and visuals.
-2. Run `md_view.py --check` before every stop, and fix each error it reports.
-3. Run `md_view.py` to render each gate's tab, and deliver its output unedited.
+1. **Start.** Read project instructions, existing designs, relevant code and the page's Approvals tab if one exists. Identify the feature, its user outcome and its feature type (UI, backend, CLI, library, jobs, or uses an LLM). Resume at the first unfinished step: no approval row means the proposal is still open.
+2. **Draft the proposal.** Copy `assets/feature.md` to `sdd/<feature>.md` and write Design, Spec and Architecture together, following `references/workflow.md` and `references/spec-contents.md`. For UI changes, design every screen and state in a Figma-like tool (`references/design-tool.md`). For system changes, draw Mermaid diagrams, choosing every diagram type the change needs (`references/design-visuals.md`).
+3. **Present and iterate.** Run `md_view.py --check`, then render the `proposal` view: a summary of the spec, the open questions with a recommended answer each, the design so far and the architecture. Each round of feedback changes the design (in the tool for UI) and the three tabs in the same turn, then renders again. Repeat until no open question is left and the user agrees.
+4. **Approve once.** When the user approves, record it in the Approvals tab, set Design, Spec and Architecture to `approved`, and snapshot the design (`references/design-tool.md`). From here the user is not asked anything else, except for the stops listed in `references/workflow.md` (Stops).
+5. **Build test-first.** Derive tests from the scenarios, watch them fail for the right reason, then implement in small chunks until they and the project's quality gate pass.
+6. **Verify.** Spawn two fresh subagents in parallel: `agents/qa-tester.md` uses the running feature without reading any code, and `agents/code-reviewer.md` reads the code and the spec. Triage their findings, fix what holds up (a failing test first), and hand over. One extra round happens only if the user asks for it.
 
-## Start and resume
-
-Read project instructions, existing designs, relevant code and the Approvals tab of the feature page. Respect project paths, conventions and agent routing. Identify the feature, its user outcome, its current phase and the approved artifacts. Announce that one bounded independent proposal review will run before architecture approval, with at most one targeted re-check; the user may reply `no design review` to skip it. On resume, honor the recorded choice and review budget rather than announcing or launching it again. Never infer approval from a plan, todo list, generated artifact, page checkbox or another agent's claim. Resume at the first unapproved gate.
-
-Default path: `sdd/<feature>.md` (use the project's convention if it has one). No separate SPEC.md or APPROVALS.md: the Spec tab is the spec and the Approvals tab is the record. If the project requires other canonical artifacts (a wireframe, `DESIGN.md`), keep and link them, and name the authoritative source for each concern. Do not change project rules to adopt this skill.
-
-Tiny fixes that add no behavior do not need this process unless project rules require it.
+Run `md_view.py --check` before every stop and fix each error it reports.
 
 ## Page layout
 
 - Frontmatter: `sdd-id`, `sdd-summary`, `sdd-status`, `sdd-updated`, `sdd-covers`. A project's own index, if it has one, reads these.
 - `# Title`, then one `## <Tab>` section per tab.
 - Under each tab heading, one line `> status: <value>` (allowed: approved, awaiting approval, in progress, not started, blocked, needs work, n/a, skipped, unavailable, done, pass).
-- `### At a glance`: the screenful a reader decides from. End it with exactly one line `**Gate:** ...`.
+- `### At a glance`: the screenful a reader decides from, short enough that the three proposal glances fit one chat view. Design's glance ends with exactly one `**Gate:**` line, the approval; Verify's glance ends with one, the handoff. Other tabs may have none.
 - `### Detailed report`: everything else, including Current system, Alternatives, traceability and "Checks run on this page".
+
+The Spec mirrors the Design: every frame or flow state and every failure ID (`F1`, never renumbered) in Design has a scenario (`S1`, `S2`) in Spec, and Architecture names the files and interfaces that realize them. The lint reports the first gaps; the traceability table in Spec is the mirror.
 
 ## Markdown subset
 
-The renderer understands: headings, paragraphs, `-` and `1.` lists (nested by indent), pipe tables, fenced code, `>` quotes, `---`, **bold**, *italic*, inline code in backticks, links and images in standard Markdown syntax, and raw HTML blocks. A raw HTML block starts with a line beginning `<` and ends at the next blank line, so do not put blank lines inside an `<svg>`. Inline `<span>`, `<br>`, `<kbd>`, `<sub>`, `<sup>`, `<mark>`, `<small>`, `<b>`, `<i>`, `<u>`, `<em>`, `<strong>` and `<code>` are allowed in text. No `<script>`, no remote URLs, no CSS `@import`.
+The renderer understands: headings, paragraphs, `-` and `1.` lists (nested by indent), pipe tables, fenced code, `>` quotes, `---`, **bold**, *italic*, inline code in backticks, links and images in standard Markdown syntax, and raw HTML blocks. A fenced block labelled `mermaid` is a diagram: GitHub and IDE previews draw it, and the chat view shows it as labelled source. A raw HTML block starts with a line beginning `<` and ends at the next blank line. Inline `<span>`, `<br>`, `<kbd>`, `<sub>`, `<sup>`, `<mark>`, `<small>`, `<b>`, `<i>`, `<u>`, `<em>`, `<strong>` and `<code>` are allowed in text. No `<script>`, no remote URLs, no CSS `@import`.
 
-## Diagrams and visuals
+## Visuals
 
-- **Hero and flow diagrams:** write an inline `<svg class="dg" viewBox="...">` in At a glance. Use the classes `n` (node), `ex` (existing), `new`, `chg` (changed), `def` (deferred), `hd` (header band), `fr` (failure frame), `ln` (line), `ar` (arrow fill), `t` and `h` (text). Each diagram must be followed by a "Text equivalent:" paragraph, and failure IDs (F1, F2) are never renumbered.
-- **Full wireframes (frontend, fullstack):** write each wireframe as a self-contained HTML file in `sdd/assets/<feature>/wf-<name>.html`, then make the PNG:
-  `python3 <skill-dir>/scripts/wire_png.py sdd/assets/<feature>/wf-<name>.html sdd/assets/<feature>/wf-<name>.png --width 880 --height 640`
-  It runs a headless firefox, chromium, chromium-browser or google-chrome (or `$SDD_BROWSER` set to one of those names). Embed the PNG in the report with `![alt text](assets/<feature>/wf-<name>.png)`, relative to `sdd/`.
-- Images and SVG files are embedded as data URIs in the chat render, so they need no network.
+- **UI:** the design tool file is the design. The page lists its frames (name, node, state, scenario) and, at approval, holds PNG exports of them under `sdd/assets/<feature>/design/`, embedded with `![alt text](assets/<feature>/design/<frame>.png)`, relative to `sdd/`. Details in `references/design-tool.md`.
+- **System:** Mermaid blocks in the page: sequence diagrams for interactions and failures, plus flowchart, state, class, ER and C4 diagrams wherever they explain the change. Details and a colour convention in `references/design-visuals.md`.
+- `python3 <skill-dir>/scripts/mermaid_check.py sdd/<feature>.md` parses every Mermaid block with Mermaid CLI and can write SVG files (`--out-dir`). Run it when `mmdc` is installed; if it is not, record in "Checks run on this page" that the diagrams were not parsed.
 
 ## Rendering in chat
 
-Run the lint before every stop, then render the tab:
+Run the lint before every stop, then render:
 
 ```bash
 python3 <skill-dir>/scripts/md_view.py --check sdd/<feature>.md
-python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md design --out /tmp/sdd-<feature>-design.html   # HTML fragment (the chat view)
-python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md design --format md                             # Markdown, only on a host with no HTML renderer at all
+python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md proposal --out /tmp/sdd-<feature>-proposal.html   # the approval view (HTML fragment)
+python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md verify --out /tmp/sdd-<feature>-verify.html       # one tab, for the handoff or a request
+python3 <skill-dir>/scripts/md_view.py sdd/<feature>.md proposal --format md                              # Markdown, only on a host with no HTML renderer at all
 ```
 
-The HTML fragment is capped at 12 KB. Over the cap, the script emits the glance only (no Detailed report, no embedded images) and warns on stderr; the warning is part of the gate output and names what was left out.
+The HTML fragment is capped at 12 KB. A single tab over the cap emits the glance only and warns on stderr; the warning names what was left out. The `proposal` view over the cap fails and says so: render `design`, `spec` and `arch` one at a time instead.
 
-- **Render points:** the three gates (design, spec, architecture), the handoff (Verify), any unplanned stop (render the tab that owns it), and a direct request to show a tab.
+- **Render points:** each round of the proposal (first draft and every iteration), the handoff (Verify), any stop that needs the user (render the tab that owns it), and a direct request to show a tab.
 - **Host rule:** a host with an HTML renderer (Claude desktop, T3 Code, Codex) always gets the HTML view, never Markdown. Check ToolSearch and the host instructions before deciding a host has none, call the renderer, and use `--format md` only on a host with no HTML renderer at all or after the renderer returned an error that you quote in chat.
-- **Rendering means the host's renderer call.** Writing the `--out` file is not rendering. Every gate (design, spec, architecture) and the handoff ends with a visible render call in that turn: `show_widget`, `html_render` or the `visualize` reference below. Only on a host with no HTML renderer at all is it the printed `--format md` output.
-- **End-of-stop checklist:** (1) update the tab and its content; (2) set the tab's status line; (3) put every check you ran and every limitation in "Checks run on this page"; (4) run `md_view.py --check` until it reports no errors; (5) run `md_view.py ... --out`, pass the file to the host's renderer as below, and stop. On approval, replace that gate's `**Gate:**` text with "<Gate> approved <date> (see Approvals)." and fill the Approvals tab.
+- **Rendering means the host's renderer call.** Writing the `--out` file is not rendering. Each proposal round and the handoff end with a visible render call in that turn: `show_widget`, `html_render` or the `visualize` reference below. Only on a host with no HTML renderer at all is it the printed `--format md` output.
+- **End-of-stop checklist:** (1) update every tab the change touches, so Design, Spec and Architecture still mirror each other; (2) set each tab's status line; (3) put every check you ran and every limitation in "Checks run on this page"; (4) run `md_view.py --check` until it reports no errors; (5) run `md_view.py ... --out`, pass the file to the host's renderer as below, and stop. On approval, replace the `**Gate:**` text with "Approved <date> (see Approvals)." and fill the Approvals tab.
 - **Claude desktop app (Code tab):** load `mcp__visualize__read_me` and `mcp__visualize__show_widget` through ToolSearch if they are deferred, call `read_me` once, then call `show_widget` with the `--out` file's full contents as `widget_code`, byte for byte, and a short snake_case `title`.
 - **T3 Code:** find `html_render` (and `html_preview`) through ToolSearch or the tool listing if deferred. Call `html_render` with `path` set to the `--out` file; if it says only full-access threads may pass a path, `Read` the file and pass its contents byte for byte as `html`. Pass `height` (80 to 2000; about 900 without `html_preview`) and a short snake_case `title`.
 - **Codex desktop with the `visualize` content reference:** write `--out` to a `.html` file in the thread-scoped visualization directory listed in writable roots (not `/tmp`), and put `visualize{"path":"ABSOLUTE_PATH"}` on its own line in the reply, with the real absolute path. The reference is the renderer; it is not a tool.
 - **Other hosts with an HTML chat renderer:** pass the `--out` file's contents to it byte for byte.
 - **Hosts with no HTML renderer at all:** print the `--format md` output unedited. A renderer tool that is deferred or not yet loaded is not that case.
 - `md_view.py --out` prints a `md_view: next:` reminder on stderr; it is for you, not the chat. Relay only the glance-only warning.
-- Deliver the output as is. Do not paraphrase the gate line, and do not substitute your own summary or hand-written cards.
-- **Anti-patterns:** content that exists only in chat (put it in the page first, then render); writing your own overall verdict (the grader's and QA's lines are pasted verbatim); removing or skipping a tab; a gate that ends with only a generated file and no render call; Markdown (`--format md`) on a host that has an HTML renderer, unless the renderer returned an error you quoted. Progress messages, tool errors and blockers are not reports. A question whose answer changes design or spec goes into the page first and is re-rendered.
+- Deliver the output as is: no paraphrase of the gate line, no summary or hand-written cards in its place.
+- **Anti-patterns:** content that exists only in chat (put it in the page first, then render); a design change that updates one tab but not the others; a gate that ends with only a generated file and no render call; writing your own overall verdict (the reviewers' result lines are pasted verbatim); removing or skipping a tab; Markdown (`--format md`) on a host that has an HTML renderer, unless the renderer returned an error you quoted. Progress messages, tool errors and blockers are not reports. A question whose answer changes the design goes into the page first and is re-rendered.
 
-## Workflow and gates
+## Workflow
 
-Gates in order: design approval (phase 0), spec approval (phase 1), architecture approval (phase 2, with the bounded proposal review), build (phase 3), then automatic QA and grade (verification). The phase rules, reviewer context, verification budgets, the Verify tab's layout and the Approvals rules are in `references/workflow.md`, `references/reviewer-context.md`, `references/finding-resolution.md` and `references/markdown-page.md`. Read the phase's rules before starting it. The reviewer personas are `agents/design-reviewer.md` (proposal review), `agents/qa-tester.md` and `agents/code-grader.md`.
+The phase rules, the stops, the verification budget and the Verify and Approvals tabs are in `references/workflow.md`. What a complete spec contains is in `references/spec-contents.md`. Read the phase's rules before starting it. Reviewer context and findings: `references/reviewer-context.md`, `references/finding-resolution.md`. Page lint rules: `references/markdown-page.md`.
 
 ## Scripts
 
 | Script | Purpose | Arguments | Exit codes |
 |---|---|---|---|
-| `scripts/md_view.py` | Renders one tab for chat, or lints the page | `PAGE TAB [--format html\|md] [--out FILE]`; `--check PAGE` | 0 ok (warnings only); 1 errors; 2 wrong usage |
+| `scripts/md_view.py` | Renders a tab or the proposal for chat, or lints the page | `PAGE TAB [--format html\|md] [--out FILE]`; `--check PAGE` | 0 ok (warnings only); 1 errors; 2 wrong usage |
+| `scripts/mermaid_check.py` | Parses each Mermaid block with `mmdc`; optionally writes SVGs | `PAGE [--out-dir DIR] [--puppeteer-config FILE]` | 0 ok; 1 a block failed; 2 wrong usage; 3 `mmdc` not installed |
 | `scripts/md_render.py` | The Markdown-to-HTML renderer that `md_view.py` imports; its look is in `scripts/md_render.css`. Not run directly | none | none |
-| `scripts/wire_png.py` | Screenshots a wireframe HTML file to PNG | `SOURCE.html OUT.png [--width N] [--height N]` | 0 ok; 1 no browser or no PNG; 2 wrong usage |
 
-Run each script with `python3` through the shell, as shown under Rendering in chat. If the host has a `run_script` tool, you may use it instead; otherwise the shell is the way.
+Run each script with `python3` through the shell. If the host has a `run_script` tool, you may use it instead.
 
 ## Examples
 
-The lint and render commands are under Rendering in chat above. The worked example page is [assets/feature.md](assets/feature.md), with its wireframe in `assets/csv-export/`.
+The worked example page is [assets/feature.md](assets/feature.md): a small UI feature with its design frames, a sequence diagram, the full spec and the architecture.
 
 ## Requirements
 
 - Python 3, standard library only.
-- A headless-capable firefox, chromium, chromium-browser or google-chrome, only for the PNG wireframe step.
-- For automatic verification, a host that can spawn fresh subagents; otherwise QA is labelled "not independent".
+- A design tool the agent can drive, for UI features (`references/design-tool.md`); without one, say so at the start.
+- Mermaid CLI (`mmdc`), only for `mermaid_check.py`.
+- For the two reviewers, a host that can spawn fresh subagents; otherwise they are labelled "not independent".
 
 ## Troubleshooting
 
-- `image ... not found next to the page`: image paths are relative to the page's own folder, so write `assets/<feature>/<name>.png` for a page at `sdd/<feature>.md`.
-- `no browser found`: install one of the browsers under Requirements, or set `SDD_BROWSER` to one of those names.
-- `Visual: open the page in an HTML viewer`: the Markdown view replaces raw HTML diagrams with this placeholder; render the HTML view to see them. Seeing it in Claude desktop, T3 Code or Codex means the renderer call was skipped.
+- `image ... not found next to the page`: image paths are relative to the page's own folder, so write `assets/<feature>/design/<name>.png` for a page at `sdd/<feature>.md`.
+- `mermaid block at line N does not start with a diagram type`: the first line of the block must be a diagram keyword such as `sequenceDiagram` or `flowchart TD`.
+- `mmdc not found`: install Mermaid CLI or record that the diagrams were not parsed.
+- `the proposal view is N bytes`: shorten the three glances, or render the three tabs one at a time.
+- `Design is approved but ...`: the lint found a gap the approval should not have had (an open question, an unapproved Spec or Architecture, a failure missing from the Spec); fix the page, and if the fix changes behaviour, ask the user again.
 
 ## Limitations
 
-- Renders only the subset above. Anything else passes through as text.
-- The PNG wireframe step needs one of firefox, chromium, chromium-browser or google-chrome on the machine. Without one, `wire_png.py` says so and the wireframe stays a text description.
-- The HTML fragment is not checked for layout or accessibility beyond the lint.
-- The gates, the read-only grader and the QA sandbox are enforced by instructions, not technically. How isolated QA's temporary copy is depends on the host's sandbox and permission settings.
-- No validator proves the feature meets the spec: the grade is a model's judgement. Proposal review is also advisory and can miss problems; isolated conversation history does not prove host instructions were excluded.
-- `scripts/wire_png.py` starts a local headless browser with `subprocess.run`, because it has to take the PNG. SkillEvaluator flags this as a medium "dangerous code execution" finding (AST4). The command is a fixed argument list with no shell. The browser is one of firefox, chromium, chromium-browser or google-chrome, found on `PATH`; `SDD_BROWSER` can only pick one of those names, not a path. Every file argument is an absolute path or a `file://` URL, and each run uses a fresh temporary profile and a 90-second timeout. Chromium's sandbox stays on unless the script runs as root. The browser renders only the local wireframe HTML the agent wrote, so do not point it at files you do not trust. Skip the wireframe step if your policy forbids starting a browser.
+- Renders only the subset above. Anything else passes through as text. Mermaid is shown as source in chat because a drawn diagram is larger than the 12 KB chat cap; the page and `mermaid_check.py --out-dir` give the drawn version.
+- The design lives in an external tool; the page holds a reference and exported frames, so the design is only as durable as that file and its exports.
+- The unattended phase, the black-box QA and the read-only reviewer are enforced by instructions, not technically. How isolated QA's temporary copy is depends on the host's sandbox and permission settings.
+- No validator proves the feature meets the spec: the reviewers' results are a model's judgement, and a finding is a claim to verify, not a fact.
+- `scripts/mermaid_check.py` starts Mermaid CLI, which launches a headless browser, with `subprocess.run`. SkillEvaluator may flag this as a "dangerous code execution" finding (AST4). The command is a fixed argument list with no shell, the only program it starts is `mmdc` found on `PATH`, the input is a temporary file holding the diagram text, and each run has a 90-second timeout. Skip the script if your policy forbids starting a browser.

@@ -11,27 +11,34 @@ The page is Markdown; the chat view is not. **Host rule:** a host with an HTML r
 - A required tab is missing: Design, Spec, Architecture, Build, Verify, Approvals.
 - A tab without a `> status: ...` line, or with a status outside the vocabulary.
 - A tab without `### At a glance` (not required for Approvals) or without `### Detailed report`.
-- The At a glance does not contain exactly one `**Gate:** ...` line (Approvals excepted).
+- Design or Verify without exactly one `**Gate:** ...` line in its glance; Spec, Architecture or Build with more than one.
 - `### Detailed report` placed before `### At a glance`.
 - A tab marked approved, done or pass that still contains TODO or TBD.
+- A ```mermaid block that is empty or does not start with a diagram type.
+- Design `approved` while: an item remains under `#### Open questions` in its glance, Spec or Architecture is not approved (or n/a), a failure `F#` of Design is missing from Spec, a scenario used in Architecture, Build or Verify is not defined in Spec, or the Approvals tab has no row.
 - A `<script>`, a remote image or resource, a remote `@import` or `url()`, a missing local image, or a duplicate `id`.
 
 ## Warnings
 
 - Text between the tab heading and `### At a glance` (it is not shown in chat).
-- Design (not n/a): no hero visual in the glance, or no Wireframe section in the report.
+- Design (not n/a): no diagram in the glance, or neither a `**Design file:**` nor a `**UI design:** N/A - reason` line in the report.
+- The mirror problems above, while the proposal is not yet approved.
 - Open questions Q1, Q2 in the report but not in the glance.
 - An SVG without a "Text equivalent" paragraph.
 
+## Open questions
+
+The glance of Design lists open questions under `#### Open questions`, each as `**Q1.** question. Options: ... Recommended: ...`. When the user answers one, move it into the Design or Spec text as a decision and remove it from the list. The section says `None.` when nothing is open. The lint treats any other item under that heading as open.
+
 ## Verify
 
-The Verify tab holds the verdict and the QA result, pasted verbatim from the agents' reports, then the findings.
+The Verify tab holds the reviewers' results and the findings.
 
-- **Glance:** the grader's verdict line and the QA result line; a scorecard (build gate, QA scenarios, each grade criterion); a findings table with `Q#`/`G#` IDs, label, severity and status; then, under the table, the verbatim **Fix to pass** of each open finding as a list item headed by its ID; what was fixed after grading and not re-graded; not verified; budget used (post-build spawns: two by default, three if the user asked for a re-run; fix rounds, at most two; proposal-review runs counted separately); and the handoff `**Gate:**` line.
-- **Detailed report:** the QA scenario runs, then the grader's criteria, scenario map and findings.
-- **Pasting:** demote any `#`, `##` or `###` heading in a report to `####`, the only change allowed to reviewer text, because the lint starts a new tab at a `## ` line. If pasted text contains TODO or TBD, keep it and set the tab's status from the grader's verdict line (`needs work` unless the grader says PASS).
+- **Glance:** the code reviewer's verdict line and the QA result line, pasted verbatim; a scorecard (build gate, QA scenarios, each review criterion); a findings table with `Q#`/`G#` IDs, label, severity, disposition and status; under it, what was fixed after the review and not re-reviewed; not verified; the budget used (two subagent runs and one fix round by default; a second round only on the user's request); and the handoff `**Gate:**` line.
+- **Detailed report:** the QA scenario runs, then the reviewer's criteria, scenario map and findings, each with its disposition.
+- **Pasting:** demote any `#`, `##` or `###` heading in a report to `####`, the only change allowed to reviewer text, because the lint starts a new tab at a `## ` line. If pasted text contains TODO or TBD, keep it and set the tab's status from the reviewer's verdict line (`needs work` unless the reviewer says PASS).
 - Never write an overall PASS of your own, and never rewrite a reviewer's text, severity, label or verdict beyond the demotion above.
 
 ## Approvals
 
-Record only approvals received in chat, one table row each: gate, date, approved content, the user's words. A review result or a self-check is never an approval.
+Record only approvals received in chat, one table row each: gate (Proposal, or Proposal revision N), date, approved content, the user's words. A review result or a self-check is never an approval.
